@@ -21,7 +21,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 [assembly: System.Reflection.AssemblyTitle("Taskbar Battery Monitor")]
-[assembly: System.Reflection.AssemblyVersion("3.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("3.4.0.0")]
 
 namespace TaskbarBatteryMonitor
 {
@@ -36,7 +36,646 @@ namespace TaskbarBatteryMonitor
     internal enum IconStyle
     {
         RingDevice = 0,
-        RingPercent = 1
+        RingPercent = 1,
+        DeviceBar = 2,
+        PercentBar = 3,
+        BatteryHorizontal = 4,
+        GaugeArc = 5
+    }
+
+    internal sealed class LangOption
+    {
+        public readonly string Code;
+        public readonly string DisplayName;
+        public LangOption(string code, string name) { Code = code; DisplayName = name; }
+    }
+
+    internal static class L10n
+    {
+        public static readonly LangOption[] Options =
+        {
+            new LangOption("auto", "Auto (Windows)"),
+            new LangOption("en", "English"),
+            new LangOption("pl", "Polski"),
+            new LangOption("de", "Deutsch"),
+            new LangOption("es", "Español"),
+            new LangOption("fr", "Français"),
+            new LangOption("pt", "Português"),
+            new LangOption("it", "Italiano"),
+            new LangOption("tr", "Türkçe"),
+            new LangOption("uk", "Українська"),
+            new LangOption("ru", "Русский"),
+            new LangOption("zh", "简体中文"),
+            new LangOption("ja", "日本語"),
+            new LangOption("ko", "한국어")
+        };
+
+        static readonly Dictionary<string, Dictionary<string, string>> Dict = BuildDictionaries();
+        public static string SelectedCode { get; private set; }
+        public static string ActiveCode { get; private set; }
+
+        static L10n()
+        {
+            SetLanguage("auto");
+        }
+
+        public static void SetLanguage(string code)
+        {
+            if (string.IsNullOrEmpty(code)) code = "auto";
+            code = code.ToLowerInvariant();
+            SelectedCode = code;
+            if (code == "auto")
+            {
+                string sys = "en";
+                try { sys = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant(); } catch { }
+                ActiveCode = Dict.ContainsKey(sys) ? sys : "en";
+            }
+            else
+            {
+                ActiveCode = Dict.ContainsKey(code) ? code : "en";
+            }
+        }
+
+        public static string GetDisplayName(string code)
+        {
+            foreach (var o in Options)
+                if (string.Equals(o.Code, code, StringComparison.OrdinalIgnoreCase)) return o.DisplayName;
+            return "Auto (Windows)";
+        }
+
+        public static string T(string key)
+        {
+            Dictionary<string, string> lang;
+            string val;
+            if (Dict.TryGetValue(ActiveCode, out lang) && lang.TryGetValue(key, out val)) return val;
+            if (Dict["en"].TryGetValue(key, out val)) return val;
+            return key;
+        }
+
+        public static string F(string key, params object[] args)
+        {
+            try
+            {
+                var ci = (ActiveCode == "en" || ActiveCode == "zh" || ActiveCode == "ja" || ActiveCode == "ko")
+                    ? System.Globalization.CultureInfo.InvariantCulture
+                    : System.Globalization.CultureInfo.CurrentCulture;
+                return string.Format(ci, T(key), args);
+            }
+            catch { return T(key); }
+        }
+
+        static Dictionary<string, Dictionary<string, string>> BuildDictionaries()
+        {
+            var all = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+            all["en"] = new Dictionary<string, string>
+            {
+                { "checking", "checking..." },
+                { "tray_checking", "Device batteries: checking..." },
+                { "sleeping_off", "Sleeping / off" },
+                { "last_read", "Last reading: {0:HH:mm}" },
+                { "usb_cable", "USB cable" },
+                { "mode_24g", "2.4 GHz mode" },
+                { "charging_dot", " • charging" },
+                { "charging", "Charging" },
+                { "battery", "Battery" },
+                { "connected_power", "Connected to power" },
+                { "battery_power", "On battery power" },
+                { "disconnected", "Disconnected" },
+                { "turn_on_headset", "Turn on headset" },
+                { "check_conn", "Check connection" },
+                { "no_data", "No data" },
+                { "no_reading", "No reading" },
+                { "full", "Full" },
+                { "fully_charged", "Fully charged" },
+                { "connected_charger", "Connected to charger" },
+                { "to_100", "{0} to 100%" },
+                { "rate_chg_meas", "Charging: +{0:0.0}% / h" },
+                { "rate_chg_est", "Charge estimate • learning rate" },
+                { "rate_drain_meas", "Drain: -{0:0.0}% / h" },
+                { "rate_drain_est", "Est. -{0:0.0}% / h (learning)" },
+                { "under_5m", "under 5 min" },
+                { "u_min", "min" },
+                { "u_hr", "h" },
+                { "u_day", "d" },
+                { "mon_fmt", "Monitor {0} ({1}{2}, {3}×{4})" },
+                { "mon_primary", "primary" },
+                { "mon_left", "left" },
+                { "mon_right", "right" },
+                { "mon_top", "top" },
+                { "mon_bottom", "bottom" },
+                { "mon_portrait", ", portrait" },
+                { "popup_title", "Device battery" },
+                { "no_devices", "No devices detected" },
+                { "sleeping_low", "sleeping" },
+                { "sleeping_cap", "Sleeping" },
+                { "sleeping_last", "Sleeping • last {0:HH:mm}" },
+                { "popup_footer", "Click a device to view usage & runtime" },
+                { "back_all", "←  All" },
+                { "lbl_poll", "Polling rate" },
+                { "lbl_volt", "Voltage" },
+                { "lbl_conn", "Connection" },
+                { "lbl_power", "Power" },
+                { "lbl_read", "Reading" },
+                { "hist_title", "Battery level history" },
+                { "hist_session", "current session" },
+                { "hist_hrs", "last {0:0} h" },
+                { "hist_min", "last {0:0} min" },
+                { "on", "On" },
+                { "off", "Off" },
+                { "preview_lbl", "Taskbar preview:" },
+                { "win_title", "Taskbar Battery Monitor — Settings" },
+                { "ver_prefix", "Version " },
+                { "nav_general", "General" },
+                { "nav_devices", "Devices" },
+                { "nav_appearance", "Appearance" },
+                { "nav_notifications", "Notifications" },
+                { "nav_about", "About" },
+                { "gen_sub", "App behavior, language, startup and taskbar selection" },
+                { "lang_title", "Language" },
+                { "lang_sub", "Interface language (Auto follows Windows)" },
+                { "auto_title", "Start with Windows" },
+                { "auto_sub", "Automatically run the monitor in the background at sign-in" },
+                { "poll_title", "Refresh interval" },
+                { "poll_sub", "How often to poll devices for battery status" },
+                { "click_title", "Taskbar icon click" },
+                { "click_sub", "Open device details directly or show all devices" },
+                { "click_detail", "Details" },
+                { "click_list", "List" },
+                { "tray_title", "Show system tray icon" },
+                { "tray_sub", "Extra icon next to the clock in the notification area" },
+                { "mon_card", "Taskbar monitor" },
+                { "all_monitors", "All monitors" },
+                { "drag_hint", "Tip: drag icons horizontally along the taskbar." },
+                { "reset_pos", "Reset positions" },
+                { "dev_sub", "Manage detected devices shown on the taskbar" },
+                { "btn_refresh_dev", "Refresh devices" },
+                { "btn_clear_hist", "Clear battery history" },
+                { "hist_cleared", "History cleared" },
+                { "empty_dev_title", "No active wireless devices detected" },
+                { "empty_dev_sub", "Turn on your device or plug in the 2.4 GHz / Bluetooth receiver and click Refresh." },
+                { "app_sub", "Choose the style and size of battery icons on the taskbar" },
+                { "style_title", "Battery icon style" },
+                { "style_sub", "Click any style — taskbar icons update immediately" },
+                { "st_ring_dev", "Ring + symbol" },
+                { "st_ring_pct", "Ring + %" },
+                { "st_dev_bar", "Symbol + bar" },
+                { "st_pct_bar", "Percent + bar" },
+                { "st_batt_h", "Horizontal battery" },
+                { "st_gauge", "Gauge arc" },
+                { "size_title", "Icon size" },
+                { "size_sub", "Size of battery icons drawn on the taskbar" },
+                { "sz_small", "Small" },
+                { "sz_normal", "Normal" },
+                { "sz_large", "Large" },
+                { "dpihz_title", "DPI & Hz on mouse hover" },
+                { "dpihz_sub", "Show live DPI and polling rate (Hz) in mouse tooltip" },
+                { "not_sub", "Windows system alerts when battery runs low" },
+                { "not_en_title", "Low battery notifications" },
+                { "not_en_sub", "Show a Windows warning when a device needs charging" },
+                { "thr_title", "Warning thresholds" },
+                { "thr_20", "Warn at 20% battery (low)" },
+                { "thr_10", "Warn at 10% battery (very low)" },
+                { "thr_5", "Warn at 5% battery (critical)" },
+                { "snd_title", "Notification sound" },
+                { "snd_sub", "Play a short system chime with the alert" },
+                { "test_title", "Test notification" },
+                { "test_sub", "Preview how a Windows alert looks" },
+                { "btn_send_test", "Send test" },
+                { "about_sub", "App info, supported protocols and license" },
+                { "about_meta", "Version {0}  •  Author: FLank23  •  MIT License" },
+                { "about_tag", "Lightweight wireless device battery monitor for the Windows taskbar." },
+                { "proto_title", "Supported brands & protocols" },
+                { "proto_1", "•  KRUX / SPC Gear (0xFF60) — e.g. KRUX Drox (USB & 2.4 GHz)" },
+                { "proto_2", "•  Logitech HID++ 2.0 — LIGHTSPEED, Bolt, Unifying + live DPI & Hz" },
+                { "proto_3", "•  ENDORFY / Airoha RACE (0xFF13) — e.g. Viro Wireless, Cloud III" },
+                { "proto_4", "•  HyperX Wireless, Razer (HID + DPI/Hz), Redragon / CompX" },
+                { "proto_5", "•  Windows Bluetooth — headsets, mice, keyboards & gamepads" },
+                { "priv_title", "Privacy & optimization" },
+                { "priv_body", "Runs 100% locally with zero internet access and zero telemetry. Battery history is stored only locally on your PC." },
+                { "menu_settings", "Settings..." },
+                { "menu_refresh", "Refresh now" },
+                { "menu_monitor", "Monitor (taskbar)" },
+                { "menu_reset", "Reset taskbar positions" },
+                { "menu_exit", "Exit" },
+                { "menu_chg", " (charging)" },
+                { "menu_slp", " (sleeping)" },
+                { "menu_noresp", "no response" },
+                { "tip_slp", "{0}: {1}% (sleeping, last {2:HH:mm})" },
+                { "tip_off", "{0}: off / no response" },
+                { "tip_live", "{0}: {1}%{2} ({3})" },
+                { "tip_chg", " - charging" },
+                { "warn_title", "{0} - low battery" },
+                { "warn_body", "{0}% remaining. Connect charger." },
+                { "warn_test", "Low battery notifications are working properly." }
+            };
+
+            all["pl"] = new Dictionary<string, string>
+            {
+                { "checking", "sprawdzam..." },
+                { "tray_checking", "Baterie urządzeń: sprawdzam..." },
+                { "sleeping_off", "Uśpione / wyłączone" },
+                { "last_read", "Ostatni odczyt: {0:HH:mm}" },
+                { "usb_cable", "Kabel USB" },
+                { "mode_24g", "Tryb 2.4 GHz" },
+                { "charging_dot", " • ładowanie" },
+                { "charging", "Ładowanie" },
+                { "battery", "Bateria" },
+                { "connected_power", "Podłączone do zasilania" },
+                { "battery_power", "Zasilanie bateryjne" },
+                { "disconnected", "Brak połączenia" },
+                { "turn_on_headset", "Włącz słuchawki" },
+                { "check_conn", "Sprawdź połączenie" },
+                { "no_data", "Brak danych" },
+                { "no_reading", "Brak odczytu" },
+                { "full", "Pełna" },
+                { "fully_charged", "W pełni naładowana" },
+                { "connected_charger", "Podłączona do ładowania" },
+                { "to_100", "{0} do 100%" },
+                { "rate_chg_meas", "Ładowanie: +{0:0.0}% / godz." },
+                { "rate_chg_est", "Szacunek ładowania • uczy się tempa" },
+                { "rate_drain_meas", "Zużycie: -{0:0.0}% / godz." },
+                { "rate_drain_est", "Szac. -{0:0.0}% / godz. (uczy się zużycia)" },
+                { "under_5m", "poniżej 5 min" },
+                { "u_min", "min" },
+                { "u_hr", "godz." },
+                { "u_day", "dni" },
+                { "mon_fmt", "Monitor {0} ({1}{2}, {3}×{4})" },
+                { "mon_primary", "główny" },
+                { "mon_left", "lewy" },
+                { "mon_right", "prawy" },
+                { "mon_top", "górny" },
+                { "mon_bottom", "dolny" },
+                { "mon_portrait", ", pionowy" },
+                { "popup_title", "Bateria urządzeń" },
+                { "no_devices", "Brak wykrytych urządzeń" },
+                { "sleeping_low", "uśpione" },
+                { "sleeping_cap", "Uśpione" },
+                { "sleeping_last", "Uśpione • ost. {0:HH:mm}" },
+                { "popup_footer", "Kliknij urządzenie, aby zobaczyć zużycie i czas pracy" },
+                { "back_all", "←  Wszystkie" },
+                { "lbl_poll", "Odświeżanie" },
+                { "lbl_volt", "Napięcie" },
+                { "lbl_conn", "Połączenie" },
+                { "lbl_power", "Zasilanie" },
+                { "lbl_read", "Odczyt" },
+                { "hist_title", "Historia poziomu baterii" },
+                { "hist_session", "bieżąca sesja" },
+                { "hist_hrs", "ostatnie {0:0} godz." },
+                { "hist_min", "ostatnie {0:0} min" },
+                { "on", "Wł." },
+                { "off", "Wył." },
+                { "preview_lbl", "Podgląd paska zadań:" },
+                { "win_title", "Taskbar Battery Monitor — Ustawienia" },
+                { "ver_prefix", "Wersja " },
+                { "nav_general", "Ogólne" },
+                { "nav_devices", "Urządzenia" },
+                { "nav_appearance", "Wygląd" },
+                { "nav_notifications", "Powiadomienia" },
+                { "nav_about", "O aplikacji" },
+                { "gen_sub", "Zachowanie aplikacji, język, uruchamianie i wybór paska zadań" },
+                { "lang_title", "Język aplikacji" },
+                { "lang_sub", "Język interfejsu (Auto wykrywa język Windows)" },
+                { "auto_title", "Uruchamiaj razem z Windows" },
+                { "auto_sub", "Automatycznie startuj monitor w tle po zalogowaniu" },
+                { "poll_title", "Częstotliwość odświeżania" },
+                { "poll_sub", "Co ile sekund sprawdzać poziom baterii urządzeń" },
+                { "click_title", "Kliknięcie ikony na pasku" },
+                { "click_sub", "Otwieraj od razu szczegóły urządzenia lub listę wszystkich" },
+                { "click_detail", "Szczegóły" },
+                { "click_list", "Lista" },
+                { "tray_title", "Pokaż ikonę w zasobniku (tray)" },
+                { "tray_sub", "Dodatkowa ikona obok zegara w obszarze powiadomień" },
+                { "mon_card", "Monitor paska zadań" },
+                { "all_monitors", "Wszystkie monitory" },
+                { "drag_hint", "Wskazówka: ikony można przesuwać myszką wzdłuż paska." },
+                { "reset_pos", "Resetuj pozycje" },
+                { "dev_sub", "Zarządzaj wykrytym sprzętem widocznym na pasku zadań" },
+                { "btn_refresh_dev", "Odśwież urządzenia" },
+                { "btn_clear_hist", "Wyczyść historię baterii" },
+                { "hist_cleared", "Historia wyczyszczona" },
+                { "empty_dev_title", "Nie wykryto aktywnych urządzeń bezprzewodowych" },
+                { "empty_dev_sub", "Włącz urządzenie lub podłącz odbiornik 2.4 GHz / Bluetooth i kliknij Odśwież." },
+                { "app_sub", "Wybierz styl i rozmiar ikon baterii na pasku zadań" },
+                { "style_title", "Styl ikony poziomu baterii" },
+                { "style_sub", "Kliknij dowolny wariant — ikony na pasku zmienią się natychmiast" },
+                { "st_ring_dev", "Pierścień + symbol" },
+                { "st_ring_pct", "Pierścień + %" },
+                { "st_dev_bar", "Symbol + pasek" },
+                { "st_pct_bar", "Procent + pasek" },
+                { "st_batt_h", "Bateria pozioma" },
+                { "st_gauge", "Łuk + symbol" },
+                { "size_title", "Rozmiar ikony" },
+                { "size_sub", "Wielkość ikon baterii rysowanych na pasku zadań" },
+                { "sz_small", "Mały" },
+                { "sz_normal", "Normalny" },
+                { "sz_large", "Duży" },
+                { "dpihz_title", "DPI i Hz po najechaniu myszką" },
+                { "dpihz_sub", "Wyświetla aktywne DPI oraz odświeżanie (Hz) w dymku myszki" },
+                { "not_sub", "Alerty systemowe Windows przy niskim poziomie baterii" },
+                { "not_en_title", "Powiadomienia o niskim stanie baterii" },
+                { "not_en_sub", "Pokazuj ostrzeżenie Windows, gdy bateria wymaga ładowania" },
+                { "thr_title", "Progi ostrzegawcze" },
+                { "thr_20", "Ostrzegaj przy 20% baterii (niski poziom)" },
+                { "thr_10", "Ostrzegaj przy 10% baterii (bardzo niski)" },
+                { "thr_5", "Ostrzegaj przy 5% baterii (krytyczny)" },
+                { "snd_title", "Sygnał dźwiękowy alertu" },
+                { "snd_sub", "Odtwórz krótki dźwięk systemowy razem z powiadomieniem" },
+                { "test_title", "Test powiadomienia" },
+                { "test_sub", "Wyświetl przykładowy komunikat w systemie Windows" },
+                { "btn_send_test", "Wyślij test" },
+                { "about_sub", "Informacje o programie, obsługiwanych protokołach i licencji" },
+                { "about_meta", "Wersja {0}  •  Autor: FLank23  •  Licencja MIT" },
+                { "about_tag", "Lekki monitor baterii urządzeń bezprzewodowych na pasek zadań Windows." },
+                { "proto_title", "Obsługiwane marki i protokoły" },
+                { "proto_1", "•  KRUX / SPC Gear (0xFF60) — m.in. KRUX Drox (USB i 2.4 GHz)" },
+                { "proto_2", "•  Logitech HID++ 2.0 — LIGHTSPEED, Bolt, Unifying + live DPI i Hz" },
+                { "proto_3", "•  ENDORFY / Airoha RACE (0xFF13) — m.in. Viro Wireless, Cloud III" },
+                { "proto_4", "•  HyperX Wireless, Razer (HID + DPI/Hz), Redragon / CompX" },
+                { "proto_5", "•  Windows Bluetooth — słuchawki, myszki, klawiatury i pady" },
+                { "priv_title", "Prywatność i optymalizacja" },
+                { "priv_body", "Program działa w 100% lokalnie bez połączenia z siecią i bez telemetrii. Historia baterii jest przechowywana wyłącznie lokalnie na Twoim komputerze." },
+                { "menu_settings", "Ustawienia..." },
+                { "menu_refresh", "Odśwież teraz" },
+                { "menu_monitor", "Monitor (pasek zadań)" },
+                { "menu_reset", "Resetuj pozycje na pasku" },
+                { "menu_exit", "Zamknij" },
+                { "menu_chg", " (ładowanie)" },
+                { "menu_slp", " (uśpione)" },
+                { "menu_noresp", "brak odpowiedzi" },
+                { "tip_slp", "{0}: {1}% (uśpione, ost. {2:HH:mm})" },
+                { "tip_off", "{0}: wyłączone / brak odpowiedzi" },
+                { "tip_live", "{0}: {1}%{2} ({3})" },
+                { "tip_chg", " - ładowanie" },
+                { "warn_title", "{0} - niski poziom baterii" },
+                { "warn_body", "Zostało {0}%. Podłącz ładowanie." },
+                { "warn_test", "Powiadomienia o niskim stanie baterii działają prawidłowo." }
+            };
+
+            all["de"] = new Dictionary<string, string>
+            {
+                { "checking", "prüfe..." }, { "tray_checking", "Geräteakkus: prüfe..." }, { "sleeping_off", "Ruhezustand / Aus" },
+                { "last_read", "Letzter Wert: {0:HH:mm}" }, { "usb_cable", "USB-Kabel" }, { "mode_24g", "2,4-GHz-Modus" },
+                { "charging_dot", " • lädt" }, { "charging", "Lädt" }, { "battery", "Akku" }, { "connected_power", "Am Ladegerät" },
+                { "battery_power", "Akkubetrieb" }, { "disconnected", "Getrennt" }, { "turn_on_headset", "Headset einschalten" },
+                { "check_conn", "Verbindung prüfen" }, { "no_data", "Keine Daten" }, { "no_reading", "Kein Messwert" },
+                { "full", "Voll" }, { "fully_charged", "Vollständig geladen" }, { "connected_charger", "Wird geladen" },
+                { "to_100", "{0} bis 100%" }, { "rate_chg_meas", "Laden: +{0:0.0}% / Std." }, { "rate_chg_est", "Ladeschätzung • lernt Rate" },
+                { "rate_drain_meas", "Verbrauch: -{0:0.0}% / Std." }, { "rate_drain_est", "Gesch. -{0:0.0}% / Std. (lernt)" },
+                { "under_5m", "unter 5 Min." }, { "u_min", "Min." }, { "u_hr", "Std." }, { "u_day", "T." },
+                { "mon_primary", "primär" }, { "mon_left", "links" }, { "mon_right", "rechts" }, { "mon_top", "oben" }, { "mon_bottom", "unten" }, { "mon_portrait", ", Hochformat" },
+                { "popup_title", "Geräteakkus" }, { "no_devices", "Keine Geräte erkannt" }, { "sleeping_low", "Ruhezustand" }, { "sleeping_cap", "Ruhezustand" },
+                { "sleeping_last", "Ruhezustand • {0:HH:mm}" }, { "popup_footer", "Gerät anklicken für Verbrauch & Laufzeit" }, { "back_all", "←  Alle" },
+                { "lbl_poll", "Abfragerate" }, { "lbl_volt", "Spannung" }, { "lbl_conn", "Verbindung" }, { "lbl_power", "Strom" }, { "lbl_read", "Messung" },
+                { "hist_title", "Akkustand-Verlauf" }, { "hist_session", "aktuelle Sitzung" }, { "hist_hrs", "letzte {0:0} Std." }, { "hist_min", "letzte {0:0} Min." },
+                { "on", "Ein" }, { "off", "Aus" }, { "preview_lbl", "Taskleisten-Vorschau:" }, { "win_title", "Taskbar Battery Monitor — Einstellungen" }, { "ver_prefix", "Version " },
+                { "nav_general", "Allgemein" }, { "nav_devices", "Geräte" }, { "nav_appearance", "Darstellung" }, { "nav_notifications", "Meldungen" }, { "nav_about", "Info" },
+                { "gen_sub", "Verhalten, Sprache, Autostart und Taskleiste" }, { "lang_title", "Sprache" }, { "lang_sub", "Anzeigesprache (Auto nutzt Windows-Sprache)" },
+                { "auto_title", "Mit Windows starten" }, { "auto_sub", "Monitor beim Anmelden automatisch im Hintergrund starten" },
+                { "poll_title", "Aktualisierungsintervall" }, { "poll_sub", "Wie oft der Akkustand abgefragt wird" },
+                { "click_title", "Klick auf Taskleisten-Symbol" }, { "click_sub", "Direkt Details öffnen oder alle Geräte anzeigen" }, { "click_detail", "Details" }, { "click_list", "Liste" },
+                { "tray_title", "Infobereich-Symbol anzeigen" }, { "tray_sub", "Zusätzliches Symbol neben der Uhr" },
+                { "mon_card", "Taskleisten-Monitor" }, { "all_monitors", "Alle Monitore" }, { "drag_hint", "Tipp: Symbole lassen sich auf der Taskleiste verschieben." }, { "reset_pos", "Positionen zurücksetzen" },
+                { "dev_sub", "Erkannte Geräte auf der Taskleiste verwalten" }, { "btn_refresh_dev", "Geräte aktualisieren" }, { "btn_clear_hist", "Verlauf löschen" }, { "hist_cleared", "Verlauf gelöscht" },
+                { "empty_dev_title", "Keine aktiven kabellosen Geräte erkannt" }, { "empty_dev_sub", "Gerät einschalten oder Empfänger anschließen und aktualisieren." },
+                { "app_sub", "Stil und Größe der Akkusymbole anpassen" }, { "style_title", "Akkusymbol-Stil" }, { "style_sub", "Variante anklicken — Taskleiste wird sofort aktualisiert" },
+                { "st_ring_dev", "Ring + Symbol" }, { "st_ring_pct", "Ring + %" }, { "st_dev_bar", "Symbol + Balken" }, { "st_pct_bar", "Prozent + Balken" }, { "st_batt_h", "Batterie horizontal" }, { "st_gauge", "Bogen + Symbol" },
+                { "size_title", "Symbolgröße" }, { "size_sub", "Größe der Akkusymbole auf der Taskleiste" }, { "sz_small", "Klein" }, { "sz_normal", "Normal" }, { "sz_large", "Groß" },
+                { "dpihz_title", "DPI & Hz beim Überfahren" }, { "dpihz_sub", "Zeigt DPI und Abtastrate (Hz) im Maus-Tooltip" },
+                { "not_sub", "Windows-Warnungen bei niedrigem Akkustand" }, { "not_en_title", "Akkuwarnungen" }, { "not_en_sub", "Warnung anzeigen, wenn ein Gerät geladen werden muss" },
+                { "thr_title", "Warnschwellen" }, { "thr_20", "Warnung bei 20% Akku (niedrig)" }, { "thr_10", "Warnung bei 10% Akku (sehr niedrig)" }, { "thr_5", "Warnung bei 5% Akku (kritisch)" },
+                { "snd_title", "Warnton" }, { "snd_sub", "Kurzen Systemton bei Warnung abspielen" }, { "test_title", "Testbenachrichtigung" }, { "test_sub", "Vorschau einer Windows-Warnmeldung" }, { "btn_send_test", "Test senden" },
+                { "about_sub", "Programminfos, unterstützte Protokolle und Lizenz" }, { "about_meta", "Version {0}  •  Autor: FLank23  •  MIT-Lizenz" },
+                { "about_tag", "Schlanker Akkumonitor für kabellose Geräte in der Windows-Taskleiste." }, { "proto_title", "Unterstützte Marken & Protokolle" },
+                { "priv_title", "Datenschutz & Leistung" }, { "priv_body", "Läuft zu 100% lokal ohne Internetzugang und ohne Telemetrie. Der Akkuverlauf wird nur lokal gespeichert." },
+                { "menu_settings", "Einstellungen..." }, { "menu_refresh", "Jetzt aktualisieren" }, { "menu_monitor", "Monitor (Taskleiste)" }, { "menu_reset", "Positionen zurücksetzen" }, { "menu_exit", "Beenden" },
+                { "menu_chg", " (lädt)" }, { "menu_slp", " (Ruhezustand)" }, { "menu_noresp", "keine Antwort" },
+                { "tip_slp", "{0}: {1}% (Ruhezustand, {2:HH:mm})" }, { "tip_off", "{0}: aus / keine Antwort" }, { "tip_chg", " - lädt" },
+                { "warn_title", "{0} - schwacher Akku" }, { "warn_body", "Noch {0}%. Bitte Ladegerät anschließen." }, { "warn_test", "Akkuwarnungen funktionieren einwandfrei." }
+            };
+
+            all["es"] = new Dictionary<string, string>
+            {
+                { "checking", "comprobando..." }, { "tray_checking", "Baterías: comprobando..." }, { "sleeping_off", "En reposo / apagado" },
+                { "last_read", "Última lectura: {0:HH:mm}" }, { "usb_cable", "Cable USB" }, { "mode_24g", "Modo 2.4 GHz" },
+                { "charging_dot", " • cargando" }, { "charging", "Cargando" }, { "battery", "Batería" }, { "connected_power", "Conectado a corriente" },
+                { "battery_power", "Con batería" }, { "disconnected", "Desconectado" }, { "turn_on_headset", "Enciende los auriculares" },
+                { "check_conn", "Comprueba la conexión" }, { "no_data", "Sin datos" }, { "no_reading", "Sin lectura" },
+                { "full", "Llena" }, { "fully_charged", "Carga completa" }, { "connected_charger", "Conectado al cargador" },
+                { "to_100", "{0} hasta 100%" }, { "rate_chg_meas", "Carga: +{0:0.0}% / h" }, { "rate_chg_est", "Estimación de carga • aprendiendo" },
+                { "rate_drain_meas", "Consumo: -{0:0.0}% / h" }, { "rate_drain_est", "Est. -{0:0.0}% / h (aprendiendo)" },
+                { "under_5m", "menos de 5 min" }, { "u_min", "min" }, { "u_hr", "h" }, { "u_day", "d" },
+                { "mon_primary", "principal" }, { "mon_left", "izquierdo" }, { "mon_right", "derecho" }, { "mon_top", "superior" }, { "mon_bottom", "inferior" }, { "mon_portrait", ", vertical" },
+                { "popup_title", "Batería de dispositivos" }, { "no_devices", "No se detectaron dispositivos" }, { "sleeping_low", "reposo" }, { "sleeping_cap", "En reposo" },
+                { "sleeping_last", "En reposo • {0:HH:mm}" }, { "popup_footer", "Haz clic en un dispositivo para ver detalles" }, { "back_all", "←  Todos" },
+                { "lbl_poll", "Frecuencia" }, { "lbl_volt", "Voltaje" }, { "lbl_conn", "Conexión" }, { "lbl_power", "Energía" }, { "lbl_read", "Lectura" },
+                { "hist_title", "Historial de batería" }, { "hist_session", "sesión actual" }, { "hist_hrs", "últimas {0:0} h" }, { "hist_min", "últimos {0:0} min" },
+                { "on", "Sí" }, { "off", "No" }, { "preview_lbl", "Vista previa:" }, { "win_title", "Taskbar Battery Monitor — Ajustes" }, { "ver_prefix", "Versión " },
+                { "nav_general", "General" }, { "nav_devices", "Dispositivos" }, { "nav_appearance", "Apariencia" }, { "nav_notifications", "Alertas" }, { "nav_about", "Acerca de" },
+                { "gen_sub", "Idioma, inicio automático y barra de tareas" }, { "lang_title", "Idioma" }, { "lang_sub", "Idioma de la interfaz (Auto usa Windows)" },
+                { "auto_title", "Iniciar con Windows" }, { "auto_sub", "Ejecutar automáticamente al iniciar sesión" },
+                { "poll_title", "Intervalo de actualización" }, { "poll_sub", "Cada cuántos segundos consultar la batería" },
+                { "click_title", "Clic en icono de la barra" }, { "click_sub", "Abrir detalles del dispositivo o lista completa" }, { "click_detail", "Detalles" }, { "click_list", "Lista" },
+                { "tray_title", "Mostrar icono en la bandeja" }, { "tray_sub", "Icono adicional junto al reloj" },
+                { "mon_card", "Monitor de barra de tareas" }, { "all_monitors", "Todos los monitores" }, { "drag_hint", "Consejo: arrastra los iconos a lo largo de la barra." }, { "reset_pos", "Restablecer" },
+                { "dev_sub", "Gestiona los dispositivos mostrados en la barra" }, { "btn_refresh_dev", "Actualizar" }, { "btn_clear_hist", "Borrar historial" }, { "hist_cleared", "Historial borrado" },
+                { "empty_dev_title", "No hay dispositivos inalámbricos activos" }, { "empty_dev_sub", "Enciende tu dispositivo o conecta el receptor y pulsa Actualizar." },
+                { "app_sub", "Elige el estilo y tamaño de los iconos de batería" }, { "style_title", "Estilo del icono de batería" }, { "style_sub", "Haz clic en un estilo — se aplica al instante" },
+                { "st_ring_dev", "Anillo + icono" }, { "st_ring_pct", "Anillo + %" }, { "st_dev_bar", "Icono + barra" }, { "st_pct_bar", "Porcentaje + barra" }, { "st_batt_h", "Batería horizontal" }, { "st_gauge", "Arco + icono" },
+                { "size_title", "Tamaño del icono" }, { "size_sub", "Tamaño de los iconos en la barra de tareas" }, { "sz_small", "Pequeño" }, { "sz_normal", "Normal" }, { "sz_large", "Grande" },
+                { "dpihz_title", "DPI y Hz al pasar el ratón" }, { "dpihz_sub", "Muestra DPI y Hz en la etiqueta del ratón" },
+                { "not_sub", "Notificaciones de Windows por batería baja" }, { "not_en_title", "Alertas de batería baja" }, { "not_en_sub", "Mostrar aviso cuando quede poca batería" },
+                { "thr_title", "Umbrales de aviso" }, { "thr_20", "Avisar al 20% (baja)" }, { "thr_10", "Avisar al 10% (muy baja)" }, { "thr_5", "Avisar al 5% (crítica)" },
+                { "snd_title", "Sonido de alerta" }, { "snd_sub", "Reproducir sonido del sistema con el aviso" }, { "test_title", "Probar notificación" }, { "test_sub", "Ver un aviso de ejemplo en Windows" }, { "btn_send_test", "Enviar prueba" },
+                { "about_sub", "Información, protocolos compatibles y licencia" }, { "about_meta", "Versión {0}  •  Autor: FLank23  •  Licencia MIT" },
+                { "about_tag", "Monitor ligero de batería de dispositivos inalámbricos para Windows." }, { "proto_title", "Marcas y protocolos compatibles" },
+                { "priv_title", "Privacidad y rendimiento" }, { "priv_body", "Funciona 100% en local sin internet ni telemetría. El historial se guarda solo en tu PC." },
+                { "menu_settings", "Ajustes..." }, { "menu_refresh", "Actualizar ahora" }, { "menu_monitor", "Monitor (barra)" }, { "menu_reset", "Restablecer posiciones" }, { "menu_exit", "Salir" },
+                { "menu_chg", " (cargando)" }, { "menu_slp", " (reposo)" }, { "menu_noresp", "sin respuesta" },
+                { "tip_slp", "{0}: {1}% (reposo, {2:HH:mm})" }, { "tip_off", "{0}: apagado / sin respuesta" }, { "tip_chg", " - cargando" },
+                { "warn_title", "{0} - batería baja" }, { "warn_body", "Queda {0}%. Conecta el cargador." }, { "warn_test", "Las notificaciones de batería funcionan correctamente." }
+            };
+
+            all["fr"] = new Dictionary<string, string>
+            {
+                { "checking", "vérification..." }, { "tray_checking", "Batteries : vérification..." }, { "sleeping_off", "Veille / éteint" },
+                { "last_read", "Dernière lecture : {0:HH:mm}" }, { "usb_cable", "Câble USB" }, { "mode_24g", "Mode 2,4 GHz" },
+                { "charging_dot", " • en charge" }, { "charging", "En charge" }, { "battery", "Batterie" }, { "connected_power", "Branché sur secteur" },
+                { "battery_power", "Sur batterie" }, { "disconnected", "Déconnecté" }, { "turn_on_headset", "Allumez le casque" },
+                { "check_conn", "Vérifiez la connexion" }, { "no_data", "Aucune donnée" }, { "no_reading", "Aucune lecture" },
+                { "full", "Pleine" }, { "fully_charged", "Complètement chargée" }, { "connected_charger", "En charge" },
+                { "to_100", "{0} jusqu'à 100%" }, { "rate_chg_meas", "Charge : +{0:0.0}% / h" }, { "rate_chg_est", "Estimation • apprentissage" },
+                { "rate_drain_meas", "Conso : -{0:0.0}% / h" }, { "rate_drain_est", "Est. -{0:0.0}% / h (apprentissage)" },
+                { "under_5m", "moins de 5 min" }, { "u_min", "min" }, { "u_hr", "h" }, { "u_day", "j" },
+                { "mon_primary", "principal" }, { "mon_left", "gauche" }, { "mon_right", "droit" }, { "mon_top", "haut" }, { "mon_bottom", "bas" }, { "mon_portrait", ", portrait" },
+                { "popup_title", "Batterie des appareils" }, { "no_devices", "Aucun appareil détecté" }, { "sleeping_low", "veille" }, { "sleeping_cap", "En veille" },
+                { "sleeping_last", "En veille • {0:HH:mm}" }, { "popup_footer", "Cliquez sur un appareil pour voir l'autonomie" }, { "back_all", "←  Tous" },
+                { "lbl_poll", "Fréquence" }, { "lbl_volt", "Tension" }, { "lbl_conn", "Connexion" }, { "lbl_power", "Alimentation" }, { "lbl_read", "Lecture" },
+                { "hist_title", "Historique de batterie" }, { "hist_session", "session actuelle" }, { "hist_hrs", "{0:0} dernières h" }, { "hist_min", "{0:0} dernières min" },
+                { "on", "Oui" }, { "off", "Non" }, { "preview_lbl", "Aperçu barre des tâches :" }, { "win_title", "Taskbar Battery Monitor — Paramètres" }, { "ver_prefix", "Version " },
+                { "nav_general", "Général" }, { "nav_devices", "Appareils" }, { "nav_appearance", "Apparence" }, { "nav_notifications", "Alertes" }, { "nav_about", "À propos" },
+                { "gen_sub", "Langue, démarrage et barre des tâches" }, { "lang_title", "Langue" }, { "lang_sub", "Langue de l'interface (Auto suit Windows)" },
+                { "auto_title", "Démarrer avec Windows" }, { "auto_sub", "Lancer automatiquement à la connexion" },
+                { "poll_title", "Intervalle d'actualisation" }, { "poll_sub", "Fréquence de lecture du niveau de batterie" },
+                { "click_title", "Clic sur l'icône" }, { "click_sub", "Ouvrir les détails ou la liste complète" }, { "click_detail", "Détails" }, { "click_list", "Liste" },
+                { "tray_title", "Icône dans la zone de notif." }, { "tray_sub", "Icône supplémentaire près de l'horloge" },
+                { "mon_card", "Écran de la barre des tâches" }, { "all_monitors", "Tous les écrans" }, { "drag_hint", "Astuce : glissez les icônes sur la barre." }, { "reset_pos", "Réinitialiser" },
+                { "dev_sub", "Gérer les périphériques affichés sur la barre" }, { "btn_refresh_dev", "Actualiser" }, { "btn_clear_hist", "Effacer l'historique" }, { "hist_cleared", "Historique effacé" },
+                { "empty_dev_title", "Aucun appareil sans fil actif détecté" }, { "empty_dev_sub", "Allumez l'appareil ou branchez le récepteur puis actualisez." },
+                { "app_sub", "Style et taille des icônes de batterie" }, { "style_title", "Style de l'icône de batterie" }, { "style_sub", "Cliquez sur un style — mise à jour immédiate" },
+                { "st_ring_dev", "Anneau + icône" }, { "st_ring_pct", "Anneau + %" }, { "st_dev_bar", "Icône + barre" }, { "st_pct_bar", "Pourcent + barre" }, { "st_batt_h", "Batterie horiz." }, { "st_gauge", "Arc + icône" },
+                { "size_title", "Taille de l'icône" }, { "size_sub", "Taille des icônes sur la barre des tâches" }, { "sz_small", "Petit" }, { "sz_normal", "Normal" }, { "sz_large", "Grand" },
+                { "dpihz_title", "DPI et Hz au survol" }, { "dpihz_sub", "Afficher DPI et Hz dans l'infobulle de la souris" },
+                { "not_sub", "Alertes Windows en cas de batterie faible" }, { "not_en_title", "Alertes batterie faible" }, { "not_en_sub", "Afficher une alerte lorsqu'une charge est nécessaire" },
+                { "thr_title", "Seuils d'alerte" }, { "thr_20", "Alerter à 20% (faible)" }, { "thr_10", "Alerter à 10% (très faible)" }, { "thr_5", "Alerter à 5% (critique)" },
+                { "snd_title", "Son d'alerte" }, { "snd_sub", "Jouer un son système lors de l'alerte" }, { "test_title", "Tester l'alerte" }, { "test_sub", "Afficher un exemple d'alerte Windows" }, { "btn_send_test", "Tester" },
+                { "about_sub", "Informations, protocoles pris en charge et licence" }, { "about_meta", "Version {0}  •  Auteur : FLank23  •  Licence MIT" },
+                { "about_tag", "Moniteur de batterie léger pour périphériques sans fil sur Windows." }, { "proto_title", "Marques et protocoles pris en charge" },
+                { "priv_title", "Confidentialité" }, { "priv_body", "Fonctionne 100% hors ligne sans télémétrie. L'historique reste stocké uniquement sur votre PC." },
+                { "menu_settings", "Paramètres..." }, { "menu_refresh", "Actualiser" }, { "menu_monitor", "Écran (barre)" }, { "menu_reset", "Réinitialiser les positions" }, { "menu_exit", "Quitter" },
+                { "menu_chg", " (en charge)" }, { "menu_slp", " (veille)" }, { "menu_noresp", "aucune réponse" },
+                { "tip_slp", "{0} : {1}% (veille, {2:HH:mm})" }, { "tip_off", "{0} : éteint / sans réponse" }, { "tip_chg", " - en charge" },
+                { "warn_title", "{0} - batterie faible" }, { "warn_body", "{0}% restant. Branchez le chargeur." }, { "warn_test", "Les alertes de batterie fonctionnent correctement." }
+            };
+
+            all["pt"] = new Dictionary<string, string>
+            {
+                { "checking", "verificando..." }, { "tray_checking", "Baterias: verificando..." }, { "sleeping_off", "Suspenso / desligado" },
+                { "last_read", "Última leitura: {0:HH:mm}" }, { "usb_cable", "Cabo USB" }, { "mode_24g", "Modo 2.4 GHz" },
+                { "charging_dot", " • carregando" }, { "charging", "Carregando" }, { "battery", "Bateria" }, { "connected_power", "Na tomada" },
+                { "battery_power", "Na bateria" }, { "disconnected", "Desconectado" }, { "no_data", "Sem dados" }, { "no_reading", "Sem leitura" },
+                { "full", "Cheia" }, { "fully_charged", "Totalmente carregada" }, { "to_100", "{0} até 100%" },
+                { "rate_chg_meas", "Carga: +{0:0.0}% / h" }, { "rate_drain_meas", "Consumo: -{0:0.0}% / h" }, { "rate_drain_est", "Est. -{0:0.0}% / h (aprendendo)" },
+                { "popup_title", "Bateria dos dispositivos" }, { "no_devices", "Nenhum dispositivo detectado" }, { "sleeping_low", "suspenso" }, { "sleeping_cap", "Suspenso" },
+                { "popup_footer", "Clique em um dispositivo para ver o consumo" }, { "back_all", "←  Todos" }, { "hist_title", "Histórico de bateria" },
+                { "on", "Sim" }, { "off", "Não" }, { "preview_lbl", "Prévia da barra:" }, { "win_title", "Taskbar Battery Monitor — Configurações" }, { "ver_prefix", "Versão " },
+                { "nav_general", "Geral" }, { "nav_devices", "Dispositivos" }, { "nav_appearance", "Aparência" }, { "nav_notifications", "Alertas" }, { "nav_about", "Sobre" },
+                { "gen_sub", "Idioma, inicialização e barra de tarefas" }, { "lang_title", "Idioma" }, { "lang_sub", "Idioma da interface (Auto usa o Windows)" },
+                { "auto_title", "Iniciar com o Windows" }, { "auto_sub", "Executar automaticamente ao entrar" }, { "poll_title", "Intervalo de atualização" }, { "poll_sub", "Com que frequência verificar a bateria" },
+                { "click_title", "Clique no ícone" }, { "click_detail", "Detalhes" }, { "click_list", "Lista" }, { "tray_title", "Mostrar ícone na bandeja" },
+                { "mon_card", "Monitor da barra de tarefas" }, { "all_monitors", "Todos os monitores" }, { "reset_pos", "Redefinir" },
+                { "btn_refresh_dev", "Atualizar" }, { "btn_clear_hist", "Limpar histórico" }, { "hist_cleared", "Histórico limpo" },
+                { "style_title", "Estilo do ícone de bateria" }, { "st_ring_dev", "Anel + ícone" }, { "st_ring_pct", "Anel + %" }, { "st_dev_bar", "Ícone + barra" }, { "st_pct_bar", "Porcento + barra" }, { "st_batt_h", "Bateria horiz." }, { "st_gauge", "Arco + ícone" },
+                { "size_title", "Tamanho do ícone" }, { "sz_small", "Pequeno" }, { "sz_normal", "Normal" }, { "sz_large", "Grande" },
+                { "not_en_title", "Alertas de bateria fraca" }, { "thr_title", "Níveis de alerta" }, { "snd_title", "Som de alerta" }, { "btn_send_test", "Testar" },
+                { "menu_settings", "Configurações..." }, { "menu_refresh", "Atualizar agora" }, { "menu_monitor", "Monitor (barra)" }, { "menu_exit", "Sair" }
+            };
+
+            all["it"] = new Dictionary<string, string>
+            {
+                { "checking", "controllo..." }, { "sleeping_off", "Inattivo / spento" }, { "usb_cable", "Cavo USB" }, { "mode_24g", "Modalità 2.4 GHz" },
+                { "charging_dot", " • in carica" }, { "charging", "In carica" }, { "battery", "Batteria" }, { "disconnected", "Disconnesso" },
+                { "full", "Piena" }, { "fully_charged", "Carica completa" }, { "to_100", "{0} al 100%" },
+                { "popup_title", "Batteria dispositivi" }, { "no_devices", "Nessun dispositivo rilevato" }, { "back_all", "←  Tutti" }, { "hist_title", "Cronologia batteria" },
+                { "on", "On" }, { "off", "Off" }, { "preview_lbl", "Anteprima barra:" }, { "win_title", "Taskbar Battery Monitor — Impostazioni" }, { "ver_prefix", "Versione " },
+                { "nav_general", "Generali" }, { "nav_devices", "Dispositivi" }, { "nav_appearance", "Aspetto" }, { "nav_notifications", "Notifiche" }, { "nav_about", "Info" },
+                { "lang_title", "Lingua" }, { "lang_sub", "Lingua dell'interfaccia (Auto segue Windows)" }, { "auto_title", "Avvia con Windows" },
+                { "poll_title", "Intervallo di aggiornamento" }, { "click_title", "Clic sull'icona" }, { "click_detail", "Dettagli" }, { "click_list", "Lista" },
+                { "mon_card", "Monitor barra delle applicazioni" }, { "all_monitors", "Tutti i monitor" }, { "reset_pos", "Reimposta" },
+                { "btn_refresh_dev", "Aggiorna" }, { "btn_clear_hist", "Cancella cronologia" }, { "style_title", "Stile icona batteria" },
+                { "st_ring_dev", "Anello + icona" }, { "st_ring_pct", "Anello + %" }, { "st_dev_bar", "Icona + barra" }, { "st_pct_bar", "Percento + barra" }, { "st_batt_h", "Batteria orizz." }, { "st_gauge", "Arco + icona" },
+                { "size_title", "Dimensione icona" }, { "sz_small", "Piccola" }, { "sz_normal", "Normale" }, { "sz_large", "Grande" },
+                { "menu_settings", "Impostazioni..." }, { "menu_refresh", "Aggiorna ora" }, { "menu_monitor", "Monitor (barra)" }, { "menu_exit", "Esci" }
+            };
+
+            all["tr"] = new Dictionary<string, string>
+            {
+                { "checking", "kontrol ediliyor..." }, { "sleeping_off", "Uyku / kapalı" }, { "usb_cable", "USB kablo" }, { "mode_24g", "2.4 GHz modu" },
+                { "charging_dot", " • şarj oluyor" }, { "charging", "Şarj oluyor" }, { "battery", "Pil" }, { "disconnected", "Bağlı değil" },
+                { "full", "Dolu" }, { "fully_charged", "Tam dolu" }, { "to_100", "%100'e {0}" },
+                { "popup_title", "Cihaz pilleri" }, { "no_devices", "Cihaz algılanmadı" }, { "back_all", "←  Tümü" }, { "hist_title", "Pil seviyesi geçmişi" },
+                { "on", "Açık" }, { "off", "Kapalı" }, { "preview_lbl", "Görev çubuğu önizleme:" }, { "win_title", "Taskbar Battery Monitor — Ayarlar" }, { "ver_prefix", "Sürüm " },
+                { "nav_general", "Genel" }, { "nav_devices", "Cihazlar" }, { "nav_appearance", "Görünüm" }, { "nav_notifications", "Bildirimler" }, { "nav_about", "Hakkında" },
+                { "lang_title", "Dil" }, { "lang_sub", "Arayüz dili (Auto Windows dilini kullanır)" }, { "auto_title", "Windows ile başlat" },
+                { "poll_title", "Yenileme aralığı" }, { "click_detail", "Detaylar" }, { "click_list", "Liste" }, { "mon_card", "Görev çubuğu ekranı" }, { "all_monitors", "Tüm ekranlar" }, { "reset_pos", "Sıfırla" },
+                { "btn_refresh_dev", "Yenile" }, { "btn_clear_hist", "Geçmişi temizle" }, { "style_title", "Pil simgesi stili" },
+                { "st_ring_dev", "Halka + simge" }, { "st_ring_pct", "Halka + %" }, { "st_dev_bar", "Simge + çubuk" }, { "st_pct_bar", "Yüzde + çubuk" }, { "st_batt_h", "Yatay pil" }, { "st_gauge", "Yay + simge" },
+                { "size_title", "Simge boyutu" }, { "sz_small", "Küçük" }, { "sz_normal", "Normal" }, { "sz_large", "Büyük" },
+                { "menu_settings", "Ayarlar..." }, { "menu_refresh", "Şimdi yenile" }, { "menu_monitor", "Ekran (görev çubuğu)" }, { "menu_exit", "Çıkış" }
+            };
+
+            all["uk"] = new Dictionary<string, string>
+            {
+                { "checking", "перевірка..." }, { "sleeping_off", "Спить / вимкнено" }, { "usb_cable", "Кабель USB" }, { "mode_24g", "Режим 2.4 ГГц" },
+                { "charging_dot", " • заряджається" }, { "charging", "Заряджається" }, { "battery", "Батарея" }, { "disconnected", "Не підключено" },
+                { "full", "Повна" }, { "fully_charged", "Повністю заряджено" }, { "to_100", "{0} до 100%" },
+                { "popup_title", "Заряд пристроїв" }, { "no_devices", "Пристроїв не знайдено" }, { "back_all", "←  Усі" }, { "hist_title", "Історія заряду" },
+                { "on", "Увімк." }, { "off", "Вимк." }, { "preview_lbl", "Попередній перегляд:" }, { "win_title", "Taskbar Battery Monitor — Налаштування" }, { "ver_prefix", "Версія " },
+                { "nav_general", "Загальні" }, { "nav_devices", "Пристрої" }, { "nav_appearance", "Вигляд" }, { "nav_notifications", "Сповіщення" }, { "nav_about", "Про програму" },
+                { "lang_title", "Мова" }, { "lang_sub", "Мова інтерфейсу (Auto — мова Windows)" }, { "auto_title", "Запускати з Windows" },
+                { "poll_title", "Інтервал оновлення" }, { "click_detail", "Деталі" }, { "click_list", "Список" }, { "mon_card", "Монітор панелі завдань" }, { "all_monitors", "Усі монітори" }, { "reset_pos", "Скинути" },
+                { "btn_refresh_dev", "Оновити" }, { "btn_clear_hist", "Очистити історію" }, { "style_title", "Стиль іконки батареї" },
+                { "st_ring_dev", "Кільце + символ" }, { "st_ring_pct", "Кільце + %" }, { "st_dev_bar", "Символ + шкала" }, { "st_pct_bar", "Відсоток + шкала" }, { "st_batt_h", "Батарея гориз." }, { "st_gauge", "Дуга + символ" },
+                { "size_title", "Розмір іконки" }, { "sz_small", "Малий" }, { "sz_normal", "Середній" }, { "sz_large", "Великий" },
+                { "menu_settings", "Налаштування..." }, { "menu_refresh", "Оновити зараз" }, { "menu_monitor", "Монітор (панель)" }, { "menu_exit", "Вихід" }
+            };
+
+            all["ru"] = new Dictionary<string, string>
+            {
+                { "checking", "проверка..." }, { "sleeping_off", "Спит / выключено" }, { "usb_cable", "Кабель USB" }, { "mode_24g", "Режим 2.4 ГГц" },
+                { "charging_dot", " • зарядка" }, { "charging", "Зарядка" }, { "battery", "Батарея" }, { "disconnected", "Отключено" },
+                { "full", "Полная" }, { "fully_charged", "Полностью заряжено" }, { "to_100", "{0} до 100%" },
+                { "popup_title", "Заряд устройств" }, { "no_devices", "Устройства не найдены" }, { "back_all", "←  Все" }, { "hist_title", "История заряда" },
+                { "on", "Вкл." }, { "off", "Выкл." }, { "preview_lbl", "Предпросмотр:" }, { "win_title", "Taskbar Battery Monitor — Настройки" }, { "ver_prefix", "Версия " },
+                { "nav_general", "Общие" }, { "nav_devices", "Устройства" }, { "nav_appearance", "Внешний вид" }, { "nav_notifications", "Уведомления" }, { "nav_about", "О программе" },
+                { "lang_title", "Язык" }, { "lang_sub", "Язык интерфейса (Auto — язык Windows)" }, { "auto_title", "Запускать с Windows" },
+                { "poll_title", "Интервал обновления" }, { "click_detail", "Детали" }, { "click_list", "Список" }, { "mon_card", "Монитор панели задач" }, { "all_monitors", "Все мониторы" }, { "reset_pos", "Сбросить" },
+                { "btn_refresh_dev", "Обновить" }, { "btn_clear_hist", "Очистить историю" }, { "style_title", "Стиль иконки батареи" },
+                { "st_ring_dev", "Кольцо + символ" }, { "st_ring_pct", "Кольцо + %" }, { "st_dev_bar", "Символ + шкала" }, { "st_pct_bar", "Процент + шкала" }, { "st_batt_h", "Батарея гориз." }, { "st_gauge", "Дуга + символ" },
+                { "size_title", "Размер иконки" }, { "sz_small", "Малый" }, { "sz_normal", "Обычный" }, { "sz_large", "Большой" },
+                { "menu_settings", "Настройки..." }, { "menu_refresh", "Обновить сейчас" }, { "menu_monitor", "Монитор (панель)" }, { "menu_exit", "Выход" }
+            };
+
+            all["zh"] = new Dictionary<string, string>
+            {
+                { "checking", "检测中..." }, { "sleeping_off", "休眠 / 已关闭" }, { "usb_cable", "USB 有线" }, { "mode_24g", "2.4 GHz 无线" },
+                { "charging_dot", " • 充电中" }, { "charging", "充电中" }, { "battery", "电池" }, { "disconnected", "未连接" },
+                { "full", "已满" }, { "fully_charged", "已充满" }, { "to_100", "距充满 {0}" },
+                { "popup_title", "设备电量" }, { "no_devices", "未检测到设备" }, { "back_all", "←  全部" }, { "hist_title", "电量历史记录" },
+                { "on", "开" }, { "off", "关" }, { "preview_lbl", "任务栏预览：" }, { "win_title", "Taskbar Battery Monitor — 设置" }, { "ver_prefix", "版本 " },
+                { "nav_general", "常规" }, { "nav_devices", "设备" }, { "nav_appearance", "外观" }, { "nav_notifications", "通知" }, { "nav_about", "关于" },
+                { "lang_title", "语言" }, { "lang_sub", "界面语言（Auto 跟随 Windows）" }, { "auto_title", "开机自动启动" },
+                { "poll_title", "刷新频率" }, { "click_detail", "详情" }, { "click_list", "列表" }, { "mon_card", "任务栏显示器" }, { "all_monitors", "所有显示器" }, { "reset_pos", "重置位置" },
+                { "btn_refresh_dev", "刷新设备" }, { "btn_clear_hist", "清除历史记录" }, { "style_title", "电量图标样式" },
+                { "st_ring_dev", "圆环 + 图标" }, { "st_ring_pct", "圆环 + 百分比" }, { "st_dev_bar", "图标 + 进度条" }, { "st_pct_bar", "数字 + 进度条" }, { "st_batt_h", "横向电池" }, { "st_gauge", "弧形仪表" },
+                { "size_title", "图标大小" }, { "sz_small", "小" }, { "sz_normal", "标准" }, { "sz_large", "大" },
+                { "menu_settings", "设置..." }, { "menu_refresh", "立即刷新" }, { "menu_monitor", "显示器（任务栏）" }, { "menu_exit", "退出" }
+            };
+
+            all["ja"] = new Dictionary<string, string>
+            {
+                { "checking", "確認中..." }, { "sleeping_off", "スリープ / オフ" }, { "usb_cable", "USBケーブル" }, { "mode_24g", "2.4 GHz モード" },
+                { "charging_dot", " • 充電中" }, { "charging", "充電中" }, { "battery", "バッテリー" }, { "disconnected", "未接続" },
+                { "full", "満充電" }, { "fully_charged", "充電完了" }, { "to_100", "満充電まで {0}" },
+                { "popup_title", "デバイスバッテリー" }, { "no_devices", "デバイスが見つかりません" }, { "back_all", "←  すべて" }, { "hist_title", "バッテリー履歴" },
+                { "on", "オン" }, { "off", "オフ" }, { "preview_lbl", "タスクバープレビュー:" }, { "win_title", "Taskbar Battery Monitor — 設定" }, { "ver_prefix", "バージョン " },
+                { "nav_general", "一般" }, { "nav_devices", "デバイス" }, { "nav_appearance", "外観" }, { "nav_notifications", "通知" }, { "nav_about", "アプリ情報" },
+                { "lang_title", "言語" }, { "lang_sub", "表示言語（Auto は Windows に追従）" }, { "auto_title", "Windows 起動時に実行" },
+                { "poll_title", "更新間隔" }, { "click_detail", "詳細" }, { "click_list", "一覧" }, { "mon_card", "表示モニター" }, { "all_monitors", "すべてのモニター" }, { "reset_pos", "位置をリセット" },
+                { "btn_refresh_dev", "再スキャン" }, { "btn_clear_hist", "履歴を消去" }, { "style_title", "アイコンスタイル" },
+                { "st_ring_dev", "リング + アイコン" }, { "st_ring_pct", "リング + %" }, { "st_dev_bar", "アイコン + バー" }, { "st_pct_bar", "数値 + バー" }, { "st_batt_h", "横型バッテリー" }, { "st_gauge", "アーク + アイコン" },
+                { "size_title", "アイコンサイズ" }, { "sz_small", "小" }, { "sz_normal", "標準" }, { "sz_large", "大" },
+                { "menu_settings", "設定..." }, { "menu_refresh", "今すぐ更新" }, { "menu_monitor", "モニター (タスクバー)" }, { "menu_exit", "終了" }
+            };
+
+            all["ko"] = new Dictionary<string, string>
+            {
+                { "checking", "확인 중..." }, { "sleeping_off", "절전 / 꺼짐" }, { "usb_cable", "USB 케이블" }, { "mode_24g", "2.4 GHz 모드" },
+                { "charging_dot", " • 충전 중" }, { "charging", "충전 중" }, { "battery", "배터리" }, { "disconnected", "연결 끊김" },
+                { "full", "완충" }, { "fully_charged", "완전 충전됨" }, { "to_100", "완충까지 {0}" },
+                { "popup_title", "장치 배터리" }, { "no_devices", "감지된 장치 없음" }, { "back_all", "←  전체" }, { "hist_title", "배터리 기록" },
+                { "on", "켬" }, { "off", "끔" }, { "preview_lbl", "작업 표시줄 미리보기:" }, { "win_title", "Taskbar Battery Monitor — 설정" }, { "ver_prefix", "버전 " },
+                { "nav_general", "일반" }, { "nav_devices", "장치" }, { "nav_appearance", "모양" }, { "nav_notifications", "알림" }, { "nav_about", "정보" },
+                { "lang_title", "언어" }, { "lang_sub", "인터페이스 언어 (Auto는 Windows 따름)" }, { "auto_title", "Windows 시작 시 실행" },
+                { "poll_title", "새로 고침 간격" }, { "click_detail", "상세" }, { "click_list", "목록" }, { "mon_card", "작업 표시줄 모니터" }, { "all_monitors", "모든 모니터" }, { "reset_pos", "위치 초기화" },
+                { "btn_refresh_dev", "장치 새로 고침" }, { "btn_clear_hist", "기록 지우기" }, { "style_title", "배터리 아이콘 스타일" },
+                { "st_ring_dev", "링 + 아이콘" }, { "st_ring_pct", "링 + %" }, { "st_dev_bar", "아이콘 + 바" }, { "st_pct_bar", "숫자 + 바" }, { "st_batt_h", "가로 배터리" }, { "st_gauge", "아크 + 아이콘" },
+                { "size_title", "아이콘 크기" }, { "sz_small", "작게" }, { "sz_normal", "보통" }, { "sz_large", "크게" },
+                { "menu_settings", "설정..." }, { "menu_refresh", "지금 새로 고침" }, { "menu_monitor", "모니터 (작업 표시줄)" }, { "menu_exit", "종료" }
+            };
+
+            return all;
+        }
     }
 
     internal sealed class DiscoveredReading
@@ -72,7 +711,7 @@ namespace TaskbarBatteryMonitor
             Key = key;
             Name = name;
             Kind = kind;
-            TipText = name + ": sprawdzam...";
+            TipText = name + ": " + L10n.T("checking");
         }
 
         public void GetDisplayState(out int pct, out bool charging, out bool sleeping)
@@ -106,15 +745,15 @@ namespace TaskbarBatteryMonitor
                 sleeping = IsSleeping;
                 if (IsSleeping)
                 {
-                    mode = "Uśpione / wyłączone";
-                    sub = string.Format("Ostatni odczyt: {0:HH:mm}", LastGoodAt);
+                    mode = L10n.T("sleeping_off");
+                    sub = L10n.F("last_read", LastGoodAt);
                 }
                 else
                 {
-                    string via = LastGood.Mode == "USB" ? "Kabel USB"
+                    string via = LastGood.Mode == "USB" ? L10n.T("usb_cable")
                                : LastGood.Mode == "Bluetooth" ? "Bluetooth"
-                               : "Tryb 2.4 GHz";
-                    mode = via + (LastGood.Charging ? " • ładowanie" : "");
+                               : L10n.T("mode_24g");
+                    mode = via + (LastGood.Charging ? L10n.T("charging_dot") : "");
                     if (LastGood.Dpi > 0 || LastGood.PollingHz > 0)
                     {
                         var parts = new List<string>();
@@ -124,9 +763,9 @@ namespace TaskbarBatteryMonitor
                         sub = string.Join(" • ", parts.ToArray());
                     }
                     else if (!string.IsNullOrEmpty(LastGood.Detail))
-                        sub = (LastGood.Charging ? "Ładowanie" : "Bateria") + " (" + LastGood.Detail + ")";
+                        sub = (LastGood.Charging ? L10n.T("charging") : L10n.T("battery")) + " (" + LastGood.Detail + ")";
                     else
-                        sub = LastGood.Charging ? "Podłączone do zasilania" : "Zasilanie bateryjne";
+                        sub = LastGood.Charging ? L10n.T("connected_power") : L10n.T("battery_power");
                 }
             }
             else
@@ -134,8 +773,8 @@ namespace TaskbarBatteryMonitor
                 pct = -1;
                 charging = false;
                 sleeping = false;
-                mode = "Brak połączenia";
-                sub = Kind == DeviceKind.Headset ? "Włącz słuchawki" : "Sprawdź połączenie";
+                mode = L10n.T("disconnected");
+                sub = Kind == DeviceKind.Headset ? L10n.T("turn_on_headset") : L10n.T("check_conn");
             }
         }
     }
@@ -242,6 +881,21 @@ namespace TaskbarBatteryMonitor
             }
         }
 
+        public static void ClearAll()
+        {
+            lock (Sync)
+            {
+                Data.Clear();
+                loaded = true;
+                try
+                {
+                    string fp = FilePath;
+                    if (File.Exists(fp)) File.Delete(fp);
+                }
+                catch { }
+            }
+        }
+
         // Domyslny realistyczny czas pracy na pelnej baterii (100% -> 0%), uzywany zanim zbierze sie historia
         static double BaselineFullHours(DeviceState d)
         {
@@ -260,7 +914,7 @@ namespace TaskbarBatteryMonitor
 
         public static BatteryEstimate Estimate(DeviceState d)
         {
-            var est = new BatteryEstimate { ShortTime = "", FullTime = "Brak danych", RateText = "Brak odczytu", IsMeasured = false };
+            var est = new BatteryEstimate { ShortTime = "", FullTime = L10n.T("no_data"), RateText = L10n.T("no_reading"), IsMeasured = false };
             int pct; bool chg, slp;
             d.GetDisplayState(out pct, out chg, out slp);
             if (pct < 0) return est;
@@ -271,9 +925,9 @@ namespace TaskbarBatteryMonitor
             {
                 if (pct >= 100)
                 {
-                    est.ShortTime = "Pełna";
-                    est.FullTime = "W pełni naładowana";
-                    est.RateText = "Podłączona do ładowania";
+                    est.ShortTime = L10n.T("full");
+                    est.FullTime = L10n.T("fully_charged");
+                    est.RateText = L10n.T("connected_charger");
                     return est;
                 }
                 double rateCharge = 0;
@@ -292,11 +946,11 @@ namespace TaskbarBatteryMonitor
                 }
                 if (rateCharge <= 0) rateCharge = 55.0; // ~1h 50m od 0 do 100%
                 double hrsToFull = (100 - pct) / rateCharge;
-                est.ShortTime = "Ładowanie";
-                est.FullTime = FormatDuration(hrsToFull) + " do 100%";
+                est.ShortTime = L10n.T("charging");
+                est.FullTime = L10n.F("to_100", FormatDuration(hrsToFull));
                 est.RateText = est.IsMeasured
-                    ? string.Format("Ładowanie: +{0:0.0}% / godz.", rateCharge)
-                    : "Szacunek ładowania • uczy się tempa";
+                    ? L10n.F("rate_chg_meas", rateCharge)
+                    : L10n.T("rate_chg_est");
                 return est;
             }
 
@@ -338,29 +992,31 @@ namespace TaskbarBatteryMonitor
             est.ShortTime = "~" + FormatShortDuration(hrsLeft);
             est.FullTime = "~" + FormatDuration(hrsLeft);
             est.RateText = est.IsMeasured
-                ? string.Format("Zużycie: -{0:0.0}% / godz.", drainPerHour)
-                : string.Format("Szac. -{0:0.0}% / godz. (uczy się zużycia)", drainPerHour);
+                ? L10n.F("rate_drain_meas", drainPerHour)
+                : L10n.F("rate_drain_est", drainPerHour);
             return est;
         }
 
         static string FormatShortDuration(double hours)
         {
-            if (hours < 0.05) return "< 5 min";
-            if (hours < 1.0) return string.Format("{0} min", Math.Max(1, (int)Math.Round(hours * 60)));
-            if (hours < 48.0) return string.Format("{0} godz.", (int)Math.Round(hours));
-            return string.Format("{0:0.0} dni", hours / 24.0);
+            string uMin = L10n.T("u_min"), uHr = L10n.T("u_hr"), uDay = L10n.T("u_day");
+            if (hours < 0.05) return "< 5 " + uMin;
+            if (hours < 1.0) return string.Format("{0} {1}", Math.Max(1, (int)Math.Round(hours * 60)), uMin);
+            if (hours < 48.0) return string.Format("{0} {1}", (int)Math.Round(hours), uHr);
+            return string.Format("{0:0.0} {1}", hours / 24.0, uDay);
         }
 
         static string FormatDuration(double hours)
         {
-            if (hours < 0.05) return "poniżej 5 min";
+            string uMin = L10n.T("u_min"), uHr = L10n.T("u_hr"), uDay = L10n.T("u_day");
+            if (hours < 0.05) return L10n.T("under_5m");
             int totalMin = Math.Max(1, (int)Math.Round(hours * 60));
             int h = totalMin / 60;
             int m = totalMin % 60;
-            if (h == 0) return m + " min";
-            if (h >= 72) return string.Format("{0} dni {1} godz.", h / 24, h % 24);
-            if (m < 5) return h + " godz.";
-            return string.Format("{0} godz. {1} min", h, m);
+            if (h == 0) return m + " " + uMin;
+            if (h >= 72) return string.Format("{0} {2} {1} {3}", h / 24, h % 24, uDay, uHr);
+            if (m < 5) return h + " " + uHr;
+            return string.Format("{0} {2} {1} {3}", h, m, uHr, uMin);
         }
     }
 
@@ -1584,15 +2240,14 @@ namespace TaskbarBatteryMonitor
         public static string DescribeScreen(Screen scr, int index)
         {
             string pos = "";
-            if (scr.Primary) pos = "główny";
-            else if (scr.Bounds.X < 0) pos = "lewy";
-            else if (scr.Bounds.X > 0) pos = "prawy";
-            else if (scr.Bounds.Y < 0) pos = "górny";
-            else if (scr.Bounds.Y > 0) pos = "dolny";
+            if (scr.Primary) pos = L10n.T("mon_primary");
+            else if (scr.Bounds.X < 0) pos = L10n.T("mon_left");
+            else if (scr.Bounds.X > 0) pos = L10n.T("mon_right");
+            else if (scr.Bounds.Y < 0) pos = L10n.T("mon_top");
+            else if (scr.Bounds.Y > 0) pos = L10n.T("mon_bottom");
 
-            string orient = scr.Bounds.Height > scr.Bounds.Width ? ", pionowy" : "";
-            return string.Format("Monitor {0} ({1}{2}, {3}×{4})",
-                index, pos, orient, scr.Bounds.Width, scr.Bounds.Height);
+            string orient = scr.Bounds.Height > scr.Bounds.Width ? L10n.T("mon_portrait") : "";
+            return L10n.F("mon_fmt", index, pos, orient, scr.Bounds.Width, scr.Bounds.Height);
         }
     }
 
@@ -1631,42 +2286,186 @@ namespace TaskbarBatteryMonitor
 
                     float ox = (hw - hd) / 2f;
                     float oy = (hh - hd) / 2f;
-                    float stroke = hd * 0.082f;
-                    float inset = stroke / 2f + 1f;
-                    var ring = new RectangleF(ox + inset, oy + inset, hd - inset * 2, hd - inset * 2);
 
-                    using (var pTrack = new Pen(trackColor, stroke))
-                        g.DrawEllipse(pTrack, ring);
-
-                    if (percent > 0)
+                    if (iconStyle == IconStyle.RingDevice || iconStyle == IconStyle.RingPercent)
                     {
-                        using (var pArc = new Pen(arcColor, stroke))
+                        float stroke = hd * 0.082f;
+                        float inset = stroke / 2f + 1f;
+                        var ring = new RectangleF(ox + inset, oy + inset, hd - inset * 2, hd - inset * 2);
+
+                        using (var pTrack = new Pen(trackColor, stroke))
+                            g.DrawEllipse(pTrack, ring);
+
+                        if (percent > 0)
                         {
-                            pArc.StartCap = LineCap.Round;
-                            pArc.EndCap = LineCap.Round;
-                            float sweep = percent >= 100 ? 360f : Math.Max(8f, percent * 3.6f);
-                            g.DrawArc(pArc, ring, -90f, sweep);
+                            using (var pArc = new Pen(arcColor, stroke))
+                            {
+                                pArc.StartCap = LineCap.Round;
+                                pArc.EndCap = LineCap.Round;
+                                float sweep = percent >= 100 ? 360f : Math.Max(8f, percent * 3.6f);
+                                g.DrawArc(pArc, ring, -90f, sweep);
+                            }
+                        }
+
+                        if (iconStyle == IconStyle.RingDevice)
+                        {
+                            DrawDeviceSymbol(g, kind, ox, oy, hd, fgIcon, percent < 0);
+                            if (charging && percent >= 0 && !sleeping)
+                                DrawChargingBolt(g, ox, oy, hd);
+                        }
+                        else
+                        {
+                            string txt = percent >= 0 ? percent.ToString() : "--";
+                            float fSize = txt.Length >= 3 ? hd * 0.35f : hd * 0.46f;
+                            using (var f = new Font("Segoe UI", fSize, FontStyle.Bold, GraphicsUnit.Pixel))
+                            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                            using (var br = new SolidBrush(fgIcon))
+                                g.DrawString(txt, f, br, new RectangleF(ox - 2, oy + 1, hd + 4, hd), sf);
                         }
                     }
-
-                    if (iconStyle == IconStyle.RingDevice)
+                    else if (iconStyle == IconStyle.DeviceBar)
                     {
-                        if (kind == DeviceKind.Keyboard) DrawKeyboardGlyph(g, ox, oy, hd, fgIcon, percent < 0);
-                        else if (kind == DeviceKind.Mouse) DrawMouseGlyph(g, ox, oy, hd, fgIcon, percent < 0);
-                        else if (kind == DeviceKind.Gamepad) DrawGamepadGlyph(g, ox, oy, hd, fgIcon, percent < 0);
-                        else DrawHeadsetGlyph(g, ox, oy, hd, fgIcon, percent < 0);
-
+                        // Symbol urzadzenia u gory + poziomy pasek poziomu baterii na dole
+                        float symSize = hd * 0.92f;
+                        float symX = (hw - symSize) / 2f;
+                        float symY = oy - hd * 0.13f;
+                        DrawDeviceSymbol(g, kind, symX, symY, symSize, fgIcon, percent < 0);
                         if (charging && percent >= 0 && !sleeping)
-                            DrawChargingBolt(g, ox, oy, hd);
+                            DrawChargingBolt(g, symX + hd * 0.08f, symY, symSize * 0.92f);
+
+                        float barW = hd * 0.92f;
+                        float barH = Math.Max(4f, hd * 0.18f);
+                        float barX = (hw - barW) / 2f;
+                        float barY = oy + hd * 0.78f;
+                        var trackRc = new RectangleF(barX, barY, barW, barH);
+                        using (var tp = RoundRect(trackRc, barH / 2f))
+                        using (var tb = new SolidBrush(trackColor))
+                            g.FillPath(tb, tp);
+
+                        if (percent > 0)
+                        {
+                            float fw = Math.Max(barH, barW * (Math.Min(100, percent) / 100f));
+                            using (var fp = RoundRect(new RectangleF(barX, barY, fw, barH), barH / 2f))
+                            using (var fb = new SolidBrush(arcColor))
+                                g.FillPath(fb, fp);
+                        }
                     }
-                    else
+                    else if (iconStyle == IconStyle.PercentBar)
                     {
+                        // Wyrazna liczba procentow u gory + zaokraglony pasek postepu pod spodem
                         string txt = percent >= 0 ? percent.ToString() : "--";
-                        float fSize = txt.Length >= 3 ? hd * 0.35f : hd * 0.46f;
+                        float fSize = txt.Length >= 3 ? hd * 0.44f : hd * 0.56f;
                         using (var f = new Font("Segoe UI", fSize, FontStyle.Bold, GraphicsUnit.Pixel))
                         using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                         using (var br = new SolidBrush(fgIcon))
-                            g.DrawString(txt, f, br, new RectangleF(ox - 2, oy + 1, hd + 4, hd), sf);
+                            g.DrawString(txt, f, br, new RectangleF(ox - 6, oy - hd * 0.02f, hd + 12, hd * 0.74f), sf);
+
+                        float barW = hd * 0.92f;
+                        float barH = Math.Max(4f, hd * 0.18f);
+                        float barX = (hw - barW) / 2f;
+                        float barY = oy + hd * 0.78f;
+                        using (var tp = RoundRect(new RectangleF(barX, barY, barW, barH), barH / 2f))
+                        using (var tb = new SolidBrush(trackColor))
+                            g.FillPath(tb, tp);
+
+                        if (percent > 0)
+                        {
+                            float fw = Math.Max(barH, barW * (Math.Min(100, percent) / 100f));
+                            using (var fp = RoundRect(new RectangleF(barX, barY, fw, barH), barH / 2f))
+                            using (var fb = new SolidBrush(arcColor))
+                                g.FillPath(fb, fp);
+                        }
+                    }
+                    else if (iconStyle == IconStyle.BatteryHorizontal)
+                    {
+                        // Nowoczesna zaokraglona bateria pozioma z biegunem po prawej
+                        float stroke = Math.Max(2.2f, hd * 0.072f);
+                        float bw = hd * 0.86f;
+                        float bh = hd * 0.56f;
+                        float nubW = hd * 0.10f;
+                        float nubH = bh * 0.42f;
+                        float totalW = bw + nubW + hd * 0.04f;
+                        float bx = (hw - totalW) / 2f;
+                        float by = (hh - bh) / 2f;
+
+                        using (var pBody = RoundRect(new RectangleF(bx, by, bw, bh), bh * 0.24f))
+                        using (var pen = new Pen(fgIcon, stroke))
+                            g.DrawPath(pen, pBody);
+
+                        // Biegun baterii po prawej
+                        float nx = bx + bw + hd * 0.045f;
+                        float ny = by + (bh - nubH) / 2f;
+                        using (var pNub = RoundRect(new RectangleF(nx, ny, nubW, nubH), nubW * 0.42f))
+                        using (var nb = new SolidBrush(fgIcon))
+                            g.FillPath(nb, pNub);
+
+                        // Wypelnienie w srodku
+                        float pad = stroke * 1.25f;
+                        float innerW = bw - pad * 2f;
+                        float innerH = bh - pad * 2f;
+                        if (percent > 0 && innerW > 2f && innerH > 2f)
+                        {
+                            float fw = Math.Max(innerH * 0.5f, innerW * (Math.Min(100, percent) / 100f));
+                            using (var pFill = RoundRect(new RectangleF(bx + pad, by + pad, fw, innerH), Math.Max(1.5f, innerH * 0.18f)))
+                            using (var fb = new SolidBrush(arcColor))
+                                g.FillPath(fb, pFill);
+                        }
+                        else if (percent < 0)
+                        {
+                            using (var br = new SolidBrush(fgIcon))
+                                g.FillRectangle(br, bx + bw * 0.34f, by + bh * 0.45f, bw * 0.32f, stroke * 0.85f);
+                        }
+
+                        if (charging && percent >= 0 && !sleeping)
+                        {
+                            float cx = bx + bw * 0.50f;
+                            float cy = by + bh * 0.50f;
+                            float u = bh * 0.036f;
+                            PointF[] bolt = {
+                                new PointF(cx + 2.5f * u, cy - 11f * u),
+                                new PointF(cx - 7.5f * u, cy + 1.5f * u),
+                                new PointF(cx - 0.5f * u, cy + 1.5f * u),
+                                new PointF(cx - 3.5f * u, cy + 11f * u),
+                                new PointF(cx + 7.5f * u, cy - 1.5f * u),
+                                new PointF(cx + 0.5f * u, cy - 1.5f * u)
+                            };
+                            using (var outline = new Pen(lightTaskbar ? Color.FromArgb(220, 240, 240, 240) : Color.FromArgb(220, 22, 22, 22), Math.Max(2.2f, stroke * 0.85f)))
+                            {
+                                outline.LineJoin = LineJoin.Round;
+                                g.DrawPolygon(outline, bolt);
+                            }
+                            using (var yb = new SolidBrush(Color.FromArgb(255, 255, 255)))
+                                g.FillPolygon(yb, bolt);
+                        }
+                    }
+                    else
+                    {
+                        // GaugeArc: otwarty u dolu luk 260 stopni (styl smartwatch / HUD) + symbol urzadzenia
+                        float stroke = hd * 0.095f;
+                        float inset = stroke / 2f + 1f;
+                        var arcRc = new RectangleF(ox + inset, oy + inset, hd - inset * 2, hd - inset * 2);
+
+                        using (var pTrack = new Pen(trackColor, stroke))
+                        {
+                            pTrack.StartCap = LineCap.Round;
+                            pTrack.EndCap = LineCap.Round;
+                            g.DrawArc(pTrack, arcRc, 140f, 260f);
+                        }
+
+                        if (percent > 0)
+                        {
+                            using (var pArc = new Pen(arcColor, stroke))
+                            {
+                                pArc.StartCap = LineCap.Round;
+                                pArc.EndCap = LineCap.Round;
+                                float sweep = Math.Max(8f, 260f * (Math.Min(100, percent) / 100f));
+                                g.DrawArc(pArc, arcRc, 140f, sweep);
+                            }
+                        }
+
+                        DrawDeviceSymbol(g, kind, ox + hd * 0.04f, oy + hd * 0.02f, hd * 0.92f, fgIcon, percent < 0);
+                        if (charging && percent >= 0 && !sleeping)
+                            DrawChargingBolt(g, ox, oy, hd);
                     }
                 }
 
@@ -1955,7 +2754,7 @@ namespace TaskbarBatteryMonitor
 
         readonly int winW = 36;
         readonly int winH;
-        readonly int ringDia = 24;
+        int ringDia = 24;
 
         bool hovered;
         bool trackingMouse;
@@ -2025,13 +2824,14 @@ namespace TaskbarBatteryMonitor
             return new Rectangle(TaskbarRect.Left + CalcLocalX(), TaskbarRect.Top, winW, winH);
         }
 
-        public void Render(int percent, bool charging, bool sleeping, IconStyle style, bool lightTaskbar)
+        public void Render(int percent, bool charging, bool sleeping, IconStyle style, bool lightTaskbar, int ringDiameter)
         {
             lastPercent = percent;
             lastCharging = charging;
             lastSleeping = sleeping;
             lastStyle = style;
             lastLight = lightTaskbar;
+            ringDia = Math.Max(18, Math.Min(30, ringDiameter));
             Redraw();
         }
 
@@ -2182,16 +2982,19 @@ namespace TaskbarBatteryMonitor
         public event EventHandler DeviceChanged;
         public event EventHandler TaskbarRecreated;
         public event EventHandler RefreshRequested;
+        public event EventHandler SettingsRequested;
 
         readonly List<DeviceState> rows = new List<DeviceState>();
         readonly List<Rectangle> rowRects = new List<Rectangle>();
         Rectangle anchorRect;
         Rectangle refreshBtnRect;
+        Rectangle settingsBtnRect;
         Rectangle backBtnRect;
 
         string selectedKey; // null = widok listy, non-null = widok szczegolowy tego urzadzenia
         int hoverRow = -1;
         bool hoverRefresh;
+        bool hoverSettings;
         bool hoverBack;
 
         const int CardWidth = 368;
@@ -2224,7 +3027,7 @@ namespace TaskbarBatteryMonitor
             BackColor = ColBg;
             Deactivate += delegate { Hide(); };
             MouseMove += OnCardMouseMove;
-            MouseLeave += delegate { hoverRow = -1; hoverRefresh = false; hoverBack = false; Cursor = Cursors.Default; Invalidate(); };
+            MouseLeave += delegate { hoverRow = -1; hoverRefresh = false; hoverSettings = false; hoverBack = false; Cursor = Cursors.Default; Invalidate(); };
             MouseClick += OnCardMouseClick;
         }
 
@@ -2308,7 +3111,8 @@ namespace TaskbarBatteryMonitor
             }
 
             refreshBtnRect = new Rectangle(CardWidth - 40, 8, 28, 28);
-            backBtnRect = new Rectangle(12, 8, 96, 28);
+            settingsBtnRect = new Rectangle(CardWidth - 72, 8, 28, 28);
+            backBtnRect = new Rectangle(12, 8, 112, 28);
 
             if (Height != newH) Height = newH;
 
@@ -2338,7 +3142,7 @@ namespace TaskbarBatteryMonitor
         {
             anchorRect = anchor;
             selectedKey = focusDeviceKey;
-            hoverRow = -1; hoverRefresh = false; hoverBack = false;
+            hoverRow = -1; hoverRefresh = false; hoverSettings = false; hoverBack = false;
             UpdateRows(devices);
             RecalcLayoutAndBounds(true);
             Show();
@@ -2349,6 +3153,7 @@ namespace TaskbarBatteryMonitor
         {
             int newRow = -1;
             bool newRef = refreshBtnRect.Contains(e.Location);
+            bool newSet = settingsBtnRect.Contains(e.Location);
             bool newBack = selectedKey != null && backBtnRect.Contains(e.Location);
 
             if (selectedKey == null)
@@ -2357,12 +3162,13 @@ namespace TaskbarBatteryMonitor
                     if (rowRects[i].Contains(e.Location)) { newRow = i; break; }
             }
 
-            if (newRow != hoverRow || newRef != hoverRefresh || newBack != hoverBack)
+            if (newRow != hoverRow || newRef != hoverRefresh || newSet != hoverSettings || newBack != hoverBack)
             {
                 hoverRow = newRow;
                 hoverRefresh = newRef;
+                hoverSettings = newSet;
                 hoverBack = newBack;
-                Cursor = (newRow >= 0 || newRef || newBack) ? Cursors.Hand : Cursors.Default;
+                Cursor = (newRow >= 0 || newRef || newSet || newBack) ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
         }
@@ -2373,6 +3179,13 @@ namespace TaskbarBatteryMonitor
             if (refreshBtnRect.Contains(e.Location))
             {
                 var h = RefreshRequested;
+                if (h != null) h(this, EventArgs.Empty);
+                return;
+            }
+            if (settingsBtnRect.Contains(e.Location))
+            {
+                Hide();
+                var h = SettingsRequested;
                 if (h != null) h(this, EventArgs.Empty);
                 return;
             }
@@ -2415,7 +3228,15 @@ namespace TaskbarBatteryMonitor
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(ColBg);
 
-            // Przycisk odswiezania w prawym gornym rogu
+            // Przycisk ustawien i odswiezania w prawym gornym rogu
+            if (hoverSettings)
+            {
+                using (var p = GlyphRenderer.RoundRect(settingsBtnRect, 6))
+                using (var b = new SolidBrush(ColCardHover))
+                    g.FillPath(b, p);
+            }
+            FluentIcons.DrawGear(g, settingsBtnRect.X + 7, settingsBtnRect.Y + 7, 14, hoverSettings ? ColText : ColMuted);
+
             if (hoverRefresh)
             {
                 using (var p = GlyphRenderer.RoundRect(refreshBtnRect, 6))
@@ -2436,13 +3257,13 @@ namespace TaskbarBatteryMonitor
         void PaintListView(Graphics g)
         {
             using (var fHead = new Font("Segoe UI Semibold", 10.5f))
-                TextRenderer.DrawText(g, "Bateria urządzeń", fHead, new Rectangle(16, 11, CardWidth - 64, 24), ColText,
+                TextRenderer.DrawText(g, L10n.T("popup_title"), fHead, new Rectangle(16, 11, CardWidth - 96, 24), ColText,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 
             if (rows.Count == 0)
             {
                 using (var fEmpty = new Font("Segoe UI", 9.5f))
-                    TextRenderer.DrawText(g, "Brak wykrytych urządzeń", fEmpty, new Rectangle(16, HeaderH, CardWidth - 32, RowH), ColMuted,
+                    TextRenderer.DrawText(g, L10n.T("no_devices"), fEmpty, new Rectangle(16, HeaderH, CardWidth - 32, RowH), ColMuted,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
@@ -2492,7 +3313,7 @@ namespace TaskbarBatteryMonitor
                     GlyphRenderer.DrawDeviceSymbol(g, d.Kind, rx + 5, ry + 5, rSz - 10, iconCol, pct < 0);
 
                     // Prawa kolumna: procent + szacowany czas + strzalka
-                    int rightColW = 64;
+                    int rightColW = 72;
                     int chevW = 14;
                     int rightX = rc.Right - chevW - rightColW - 4;
 
@@ -2501,7 +3322,7 @@ namespace TaskbarBatteryMonitor
                         pct < 0 || slp ? ColMuted : ColText,
                         TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
 
-                    string shortT = slp ? "uśpione" : est.ShortTime;
+                    string shortT = slp ? L10n.T("sleeping_low") : est.ShortTime;
                     Color timeCol = chg ? ColAccentBlue : (pct >= 0 && pct <= 20 && !slp ? acc : ColMuted);
                     TextRenderer.DrawText(g, shortT, fTime, new Rectangle(rightX, rc.Top + 37, rightColW, 18), timeCol,
                         TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
@@ -2517,7 +3338,7 @@ namespace TaskbarBatteryMonitor
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
                     string line2;
-                    if (slp) line2 = string.Format("Uśpione • ost. {0:HH:mm}", d.LastGoodAt);
+                    if (slp) line2 = L10n.F("sleeping_last", d.LastGoodAt);
                     else if (d.LastGood != null && (d.LastGood.Dpi > 0 || d.LastGood.PollingHz > 0))
                         line2 = string.Format("{0} • {1} DPI • {2} Hz", d.LastGood.Mode == "USB" ? "USB" : "2.4 GHz", d.LastGood.Dpi, d.LastGood.PollingHz);
                     else
@@ -2531,9 +3352,9 @@ namespace TaskbarBatteryMonitor
 
             // Stopka
             using (var fFoot = new Font("Segoe UI", 8.0f))
-                TextRenderer.DrawText(g, "Kliknij urządzenie, aby zobaczyć zużycie i czas pracy", fFoot,
+                TextRenderer.DrawText(g, L10n.T("popup_footer"), fFoot,
                     new Rectangle(12, Height - FooterH, CardWidth - 24, FooterH - 4), ColSubtle,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
         void PaintDetailView(Graphics g, DeviceState d)
@@ -2546,7 +3367,7 @@ namespace TaskbarBatteryMonitor
                     g.FillPath(bb, bp);
             }
             using (var fBack = new Font("Segoe UI Semibold", 9.2f))
-                TextRenderer.DrawText(g, "←  Wszystkie", fBack, backBtnRect, hoverBack ? ColText : ColMuted,
+                TextRenderer.DrawText(g, L10n.T("back_all"), fBack, backBtnRect, hoverBack ? ColText : ColMuted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.LeftAndRightPadding);
 
             int pct; bool chg, slp; string mode, sub;
@@ -2594,7 +3415,7 @@ namespace TaskbarBatteryMonitor
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                 TextRenderer.DrawText(g, mode, fSmall, new Rectangle(tx, heroRc.Top + 34, tw, 17), acc,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, slp ? "Uśpione" : est.FullTime, fTimeVal, new Rectangle(tx, heroRc.Top + 55, tw, 24), ColText,
+                TextRenderer.DrawText(g, slp ? L10n.T("sleeping_cap") : est.FullTime, fTimeVal, new Rectangle(tx, heroRc.Top + 55, tw, 24), ColText,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                 TextRenderer.DrawText(g, est.RateText, fSmall, new Rectangle(tx, heroRc.Top + 80, tw, 17), ColMuted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
@@ -2610,17 +3431,17 @@ namespace TaskbarBatteryMonitor
             string[] values = new string[3];
             if (d.Kind == DeviceKind.Mouse && d.LastGood != null && (d.LastGood.Dpi > 0 || d.LastGood.PollingHz > 0))
             {
-                labels[0] = "DPI";          values[0] = d.LastGood.Dpi > 0 ? d.LastGood.Dpi.ToString() : "—";
-                labels[1] = "Odświeżanie";  values[1] = d.LastGood.PollingHz > 0 ? (d.LastGood.PollingHz + " Hz") : "—";
-                labels[2] = "Napięcie";     values[2] = !string.IsNullOrEmpty(d.LastGood.Detail) ? d.LastGood.Detail : (d.LastGood.Mode ?? "—");
+                labels[0] = "DPI";                values[0] = d.LastGood.Dpi > 0 ? d.LastGood.Dpi.ToString() : "—";
+                labels[1] = L10n.T("lbl_poll");   values[1] = d.LastGood.PollingHz > 0 ? (d.LastGood.PollingHz + " Hz") : "—";
+                labels[2] = L10n.T("lbl_volt");   values[2] = !string.IsNullOrEmpty(d.LastGood.Detail) ? d.LastGood.Detail : (d.LastGood.Mode ?? "—");
             }
             else
             {
-                labels[0] = "Połączenie";
+                labels[0] = L10n.T("lbl_conn");
                 values[0] = d.LastGood == null ? "—" : (d.LastGood.Mode == "USB" ? "USB" : d.LastGood.Mode == "Bluetooth" ? "Bluetooth" : "2.4 GHz");
-                labels[1] = "Zasilanie";
-                values[1] = chg ? "Ładowanie" : (slp ? "Uśpione" : "Bateria");
-                labels[2] = !string.IsNullOrEmpty(d.LastGood != null ? d.LastGood.Detail : null) ? "Napięcie" : "Odczyt";
+                labels[1] = L10n.T("lbl_power");
+                values[1] = chg ? L10n.T("charging") : (slp ? L10n.T("sleeping_cap") : L10n.T("battery"));
+                labels[2] = !string.IsNullOrEmpty(d.LastGood != null ? d.LastGood.Detail : null) ? L10n.T("lbl_volt") : L10n.T("lbl_read");
                 values[2] = !string.IsNullOrEmpty(d.LastGood != null ? d.LastGood.Detail : null)
                     ? d.LastGood.Detail
                     : (d.LastGoodAt != DateTime.MinValue ? d.LastGoodAt.ToString("HH:mm") : "—");
@@ -2660,19 +3481,19 @@ namespace TaskbarBatteryMonitor
             }
 
             var samples = BatteryHistory.GetSamples(d.Key);
-            string rangeLbl = "bieżąca sesja";
+            string rangeLbl = L10n.T("hist_session");
             if (samples.Count >= 2)
             {
                 double spanMin = (samples[samples.Count - 1].Utc - samples[0].Utc).TotalMinutes;
-                if (spanMin >= 120) rangeLbl = string.Format("ostatnie {0:0} godz.", spanMin / 60.0);
-                else if (spanMin >= 2) rangeLbl = string.Format("ostatnie {0:0} min", spanMin);
+                if (spanMin >= 120) rangeLbl = L10n.F("hist_hrs", spanMin / 60.0);
+                else if (spanMin >= 2) rangeLbl = L10n.F("hist_min", spanMin);
             }
 
             using (var fChTitle = new Font("Segoe UI Semibold", 8.6f))
             using (var fChSub = new Font("Segoe UI", 7.8f))
             {
-                TextRenderer.DrawText(g, "Historia poziomu baterii", fChTitle,
-                    new Rectangle(chartCard.Left + 12, chartCard.Top + 8, 170, 18), ColText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(g, L10n.T("hist_title"), fChTitle,
+                    new Rectangle(chartCard.Left + 12, chartCard.Top + 8, 180, 18), ColText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 TextRenderer.DrawText(g, rangeLbl, fChSub,
                     new Rectangle(chartCard.Right - 130, chartCard.Top + 8, 118, 18), ColSubtle, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             }
@@ -2743,15 +3564,1872 @@ namespace TaskbarBatteryMonitor
         }
     }
 
+    internal sealed class AppSettings
+    {
+        public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        public const string RunName = "TaskbarBatteryMonitor";
+        public const string AppKey = @"Software\TaskbarBatteryMonitor";
+        public const string AppVersion = "3.4.0";
+        public const string RepoUrl = "https://github.com/FLank23/Taskbar-Battery-Monitor";
+
+        public string Language = "auto";
+        public IconStyle Style = IconStyle.RingDevice;
+        public string SelectedMonitor = "";
+        public bool ShowTrayIcon = false;
+        public int PollIntervalSec = 10;
+        public int RingDiameter = 24;
+        public bool ShowDpiHzTooltip = true;
+        public bool ClickOpensDetail = true;
+        public bool NotifyEnabled = true;
+        public bool Notify20 = true;
+        public bool Notify10 = true;
+        public bool Notify5 = true;
+        public bool NotifySound = false;
+
+        public void Load()
+        {
+            SelectedMonitor = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.DeviceName : "";
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
+                {
+                    if (k == null) return;
+                    var lang = k.GetValue("Language") as string;
+                    if (!string.IsNullOrEmpty(lang)) Language = lang;
+                    int st = ReadInt(k, "IconStyle", 0);
+                    if (st >= 0 && st <= 5) Style = (IconStyle)st;
+                    var mon = k.GetValue("Monitor") as string;
+                    if (!string.IsNullOrEmpty(mon)) SelectedMonitor = mon;
+                    ShowTrayIcon = ReadBool(k, "ShowTray", false);
+                    int poll = ReadInt(k, "PollIntervalSec", 10);
+                    if (poll == 5 || poll == 10 || poll == 15 || poll == 30 || poll == 60) PollIntervalSec = poll;
+                    int dia = ReadInt(k, "RingDiameter", 24);
+                    if (dia == 20 || dia == 24 || dia == 28) RingDiameter = dia;
+                    ShowDpiHzTooltip = ReadBool(k, "ShowDpiHzTooltip", true);
+                    ClickOpensDetail = ReadBool(k, "ClickOpensDetail", true);
+                    NotifyEnabled = ReadBool(k, "NotifyEnabled", true);
+                    Notify20 = ReadBool(k, "Notify20", true);
+                    Notify10 = ReadBool(k, "Notify10", true);
+                    Notify5 = ReadBool(k, "Notify5", true);
+                    NotifySound = ReadBool(k, "NotifySound", false);
+                }
+            }
+            catch { }
+        }
+
+        public void Save()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
+                {
+                    k.SetValue("Language", Language ?? "auto", RegistryValueKind.String);
+                    k.SetValue("IconStyle", (int)Style, RegistryValueKind.DWord);
+                    k.SetValue("Monitor", SelectedMonitor ?? "", RegistryValueKind.String);
+                    k.SetValue("ShowTray", ShowTrayIcon ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("PollIntervalSec", PollIntervalSec, RegistryValueKind.DWord);
+                    k.SetValue("RingDiameter", RingDiameter, RegistryValueKind.DWord);
+                    k.SetValue("ShowDpiHzTooltip", ShowDpiHzTooltip ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("ClickOpensDetail", ClickOpensDetail ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("NotifyEnabled", NotifyEnabled ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("Notify20", Notify20 ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("Notify10", Notify10 ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("Notify5", Notify5 ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("NotifySound", NotifySound ? 1 : 0, RegistryValueKind.DWord);
+                }
+            }
+            catch { }
+        }
+
+        public int[] GetActiveThresholds()
+        {
+            var list = new List<int>();
+            if (Notify20) list.Add(20);
+            if (Notify10) list.Add(10);
+            if (Notify5) list.Add(5);
+            return list.ToArray();
+        }
+
+        static bool ReadBool(RegistryKey k, string name, bool fallback)
+        {
+            object v = k.GetValue(name);
+            return v is int ? ((int)v != 0) : fallback;
+        }
+
+        static int ReadInt(RegistryKey k, string name, int fallback)
+        {
+            object v = k.GetValue(name);
+            return v is int ? (int)v : fallback;
+        }
+
+        public static string SafeKey(string s)
+        {
+            return (s ?? "").Replace("\\", "_").Replace(".", "_").Replace(":", "_").Replace(" ", "_");
+        }
+
+        public static bool LoadDeviceEnabled(string devKey, bool fallback)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
+                    if (k != null && k.GetValue("En_" + SafeKey(devKey)) is int)
+                        return (int)k.GetValue("En_" + SafeKey(devKey)) != 0;
+            }
+            catch { }
+            return fallback;
+        }
+
+        public static void SaveDeviceEnabled(string devKey, bool v)
+        {
+            try { using (var k = Registry.CurrentUser.CreateSubKey(AppKey)) k.SetValue("En_" + SafeKey(devKey), v ? 1 : 0, RegistryValueKind.DWord); } catch { }
+        }
+
+        public static int LoadOffset(string devKey, string monitorDev, int fallback)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
+                {
+                    string name = "Offset_" + SafeKey(devKey) + "_" + SafeKey(monitorDev);
+                    if (k != null && k.GetValue(name) is int) return (int)k.GetValue(name);
+                }
+            }
+            catch { }
+            return fallback;
+        }
+
+        public static void SaveOffset(string devKey, string monitorDev, int off)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
+                    k.SetValue("Offset_" + SafeKey(devKey) + "_" + SafeKey(monitorDev), off, RegistryValueKind.DWord);
+            }
+            catch { }
+        }
+
+        public static void ClearOffsets()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
+                    foreach (var name in k.GetValueNames())
+                        if (name.StartsWith("Offset_", StringComparison.OrdinalIgnoreCase))
+                            k.DeleteValue(name, false);
+            }
+            catch { }
+        }
+
+        public static bool IsAutostart()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
+                    return k != null && k.GetValue(RunName) != null;
+            }
+            catch { return false; }
+        }
+
+        public static void SetAutostart(bool enabled)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (enabled) k.SetValue(RunName, "\"" + Application.ExecutablePath + "\"");
+                    else k.DeleteValue(RunName, false);
+                }
+            }
+            catch { }
+        }
+    }
+
+    internal static class FluentIcons
+    {
+        public static void DrawGear(Graphics g, float x, float y, float sz, Color col)
+        {
+            float cx = x + sz / 2f, cy = y + sz / 2f;
+            float rOuter = sz * 0.44f, rMid = sz * 0.32f, rInner = sz * 0.16f;
+            using (var pen = new Pen(col, Math.Max(1.3f, sz * 0.11f)))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                g.DrawEllipse(pen, cx - rMid, cy - rMid, rMid * 2f, rMid * 2f);
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4.0;
+                    float x1 = cx + (float)Math.Cos(a) * (rMid - 0.5f);
+                    float y1 = cy + (float)Math.Sin(a) * (rMid - 0.5f);
+                    float x2 = cx + (float)Math.Cos(a) * rOuter;
+                    float y2 = cy + (float)Math.Sin(a) * rOuter;
+                    g.DrawLine(pen, x1, y1, x2, y2);
+                }
+            }
+            using (var b = new SolidBrush(col))
+                g.FillEllipse(b, cx - rInner * 0.55f, cy - rInner * 0.55f, rInner * 1.1f, rInner * 1.1f);
+        }
+
+        public static void DrawSliders(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.4f * u))
+            using (var br = new SolidBrush(col))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawLine(pen, x + 2 * u, y + 4 * u, x + 14 * u, y + 4 * u);
+                g.DrawLine(pen, x + 2 * u, y + 8 * u, x + 14 * u, y + 8 * u);
+                g.DrawLine(pen, x + 2 * u, y + 12 * u, x + 14 * u, y + 12 * u);
+                g.FillEllipse(br, x + 4.5f * u, y + 2.3f * u, 3.4f * u, 3.4f * u);
+                g.FillEllipse(br, x + 9.2f * u, y + 6.3f * u, 3.4f * u, 3.4f * u);
+                g.FillEllipse(br, x + 5.8f * u, y + 10.3f * u, 3.4f * u, 3.4f * u);
+            }
+        }
+
+        public static void DrawDevices(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.35f * u))
+            using (var kb = GlyphRenderer.RoundRect(new RectangleF(x + 1.5f * u, y + 3.5f * u, 9.5f * u, 6.8f * u), 1.6f * u))
+            using (var ms = GlyphRenderer.RoundRect(new RectangleF(x + 10.2f * u, y + 6.5f * u, 4.4f * u, 6.8f * u), 2.1f * u))
+            {
+                g.DrawPath(pen, kb);
+                using (var bg = new SolidBrush(Color.FromArgb(30, 30, 30))) g.FillPath(bg, ms);
+                g.DrawPath(pen, ms);
+                g.DrawLine(pen, x + 4 * u, y + 12.2f * u, x + 8.5f * u, y + 12.2f * u);
+            }
+        }
+
+        public static void DrawAppearance(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.5f * u))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawArc(pen, x + 2 * u, y + 2 * u, 12 * u, 12 * u, -90, 270);
+                using (var br = new SolidBrush(col))
+                    g.FillEllipse(br, x + 6 * u, y + 6 * u, 4 * u, 4 * u);
+            }
+        }
+
+        public static void DrawBell(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.35f * u))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawArc(pen, x + 4 * u, y + 2.5f * u, 8 * u, 8 * u, 180, 180);
+                g.DrawLine(pen, x + 4 * u, y + 6.5f * u, x + 3 * u, y + 11.2f * u);
+                g.DrawLine(pen, x + 12 * u, y + 6.5f * u, x + 13 * u, y + 11.2f * u);
+                g.DrawLine(pen, x + 2.5f * u, y + 11.5f * u, x + 13.5f * u, y + 11.5f * u);
+                g.DrawArc(pen, x + 6.5f * u, y + 11.5f * u, 3 * u, 2.5f * u, 0, 180);
+            }
+        }
+
+        public static void DrawInfo(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.35f * u))
+            using (var br = new SolidBrush(col))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawEllipse(pen, x + 2 * u, y + 2 * u, 12 * u, 12 * u);
+                g.FillEllipse(br, x + 7.2f * u, y + 4.5f * u, 1.7f * u, 1.7f * u);
+                g.DrawLine(pen, x + 8 * u, y + 7.5f * u, x + 8 * u, y + 11.5f * u);
+            }
+        }
+
+        public static void DrawRefresh(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.4f * u))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawArc(pen, x + 2.5f * u, y + 2.5f * u, 11 * u, 11 * u, -45, 290);
+                g.DrawLine(pen, x + 11.5f * u, y + 2.8f * u, x + 12.2f * u, y + 6.2f * u);
+                g.DrawLine(pen, x + 12.2f * u, y + 6.2f * u, x + 8.8f * u, y + 5.7f * u);
+            }
+        }
+
+        public static void DrawMonitor(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.35f * u))
+            using (var rc = GlyphRenderer.RoundRect(new RectangleF(x + 2 * u, y + 2.5f * u, 12 * u, 8.2f * u), 1.4f * u))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawPath(pen, rc);
+                g.DrawLine(pen, x + 8 * u, y + 10.7f * u, x + 8 * u, y + 13.2f * u);
+                g.DrawLine(pen, x + 5 * u, y + 13.3f * u, x + 11 * u, y + 13.3f * u);
+            }
+        }
+
+        public static void DrawExit(Graphics g, float x, float y, float sz, Color col)
+        {
+            float u = sz / 16f;
+            using (var pen = new Pen(col, 1.4f * u))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
+                g.DrawLine(pen, x + 4 * u, y + 4 * u, x + 12 * u, y + 12 * u);
+                g.DrawLine(pen, x + 12 * u, y + 4 * u, x + 4 * u, y + 12 * u);
+            }
+        }
+
+        public static Bitmap RenderMenuIcon(Action<Graphics, float, float, float, Color> drawAction, Color col)
+        {
+            var bmp = new Bitmap(16, 16, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.Clear(Color.Transparent);
+                drawAction(g, 1f, 1f, 14f, col);
+            }
+            return bmp;
+        }
+    }
+
+    internal sealed class DarkMenuColorTable : ProfessionalColorTable
+    {
+        static readonly Color Bg = Color.FromArgb(30, 30, 30);
+        static readonly Color Border = Color.FromArgb(62, 62, 62);
+        static readonly Color Hover = Color.FromArgb(52, 52, 52);
+
+        public override Color ToolStripDropDownBackground { get { return Bg; } }
+        public override Color ImageMarginGradientBegin { get { return Bg; } }
+        public override Color ImageMarginGradientMiddle { get { return Bg; } }
+        public override Color ImageMarginGradientEnd { get { return Bg; } }
+        public override Color MenuBorder { get { return Border; } }
+        public override Color MenuItemBorder { get { return Hover; } }
+        public override Color MenuItemSelected { get { return Hover; } }
+        public override Color MenuItemSelectedGradientBegin { get { return Hover; } }
+        public override Color MenuItemSelectedGradientEnd { get { return Hover; } }
+        public override Color MenuItemPressedGradientBegin { get { return Hover; } }
+        public override Color MenuItemPressedGradientEnd { get { return Hover; } }
+        public override Color SeparatorDark { get { return Color.FromArgb(54, 54, 54); } }
+        public override Color SeparatorLight { get { return Bg; } }
+    }
+
+    internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
+    {
+        static readonly Color ColBg = Color.FromArgb(30, 30, 30);
+        static readonly Color ColHover = Color.FromArgb(52, 52, 52);
+        static readonly Color ColBorder = Color.FromArgb(64, 64, 64);
+        static readonly Color ColText = Color.FromArgb(245, 245, 245);
+        static readonly Color ColDisabled = Color.FromArgb(150, 150, 150);
+        static readonly Color ColSep = Color.FromArgb(55, 55, 55);
+
+        public DarkMenuRenderer() : base(new DarkMenuColorTable())
+        {
+            RoundedEdges = false;
+        }
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            e.Graphics.Clear(ColBg);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using (var pen = new Pen(ColBorder, 1f))
+                e.Graphics.DrawRectangle(pen, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (e.Item.Selected && e.Item.Enabled)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                var rc = new RectangleF(5, 2, e.Item.Width - 10, e.Item.Height - 4);
+                using (var p = GlyphRenderer.RoundRect(rc, 5f))
+                using (var b = new SolidBrush(ColHover))
+                    g.FillPath(b, p);
+            }
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled ? ColText : ColDisabled;
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            int y = e.Item.Height / 2;
+            using (var pen = new Pen(ColSep, 1f))
+                e.Graphics.DrawLine(pen, 12, y, e.Item.Width - 12, y);
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            var r = e.ImageRectangle;
+            float cx = r.Left + r.Width / 2f;
+            float cy = r.Top + r.Height / 2f;
+            using (var pen = new Pen(Color.FromArgb(245, 245, 245), 1.8f))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                pen.LineJoin = LineJoin.Round;
+                g.DrawLines(pen, new[] {
+                    new PointF(cx - 4.2f, cy + 0.2f),
+                    new PointF(cx - 1.2f, cy + 3.4f),
+                    new PointF(cx + 4.5f, cy - 3.2f)
+                });
+            }
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = e.Item.Enabled ? Color.FromArgb(215, 215, 215) : ColDisabled;
+            base.OnRenderArrow(e);
+        }
+    }
+
+    internal sealed class DarkContextMenuStrip : ContextMenuStrip
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
+
+        public static readonly DarkMenuRenderer SharedRenderer = new DarkMenuRenderer();
+
+        public DarkContextMenuStrip()
+        {
+            Renderer = SharedRenderer;
+            BackColor = Color.FromArgb(30, 30, 30);
+            ForeColor = Color.FromArgb(245, 245, 245);
+            Font = new Font("Segoe UI", 9.3f);
+            Padding = new Padding(2, 5, 2, 5);
+            ShowImageMargin = true;
+            ShowCheckMargin = false;
+            DropShadowEnabled = true;
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyDarkDwm(Handle);
+        }
+
+        public static void ApplyDarkDwm(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+                int round = 2; // DWMWCP_ROUND
+                DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+                int borderCol = 0x00404040;
+                DwmSetWindowAttribute(hwnd, 34, ref borderCol, sizeof(int));
+            }
+            catch { }
+        }
+
+        public static void StyleSubMenu(ToolStripDropDown dropDown)
+        {
+            dropDown.Renderer = SharedRenderer;
+            dropDown.BackColor = Color.FromArgb(30, 30, 30);
+            dropDown.ForeColor = Color.FromArgb(245, 245, 245);
+            dropDown.Font = new Font("Segoe UI", 9.2f);
+            dropDown.Padding = new Padding(2, 5, 2, 5);
+            dropDown.HandleCreated += delegate { ApplyDarkDwm(dropDown.Handle); };
+        }
+    }
+
+    internal static class FluentColors
+    {
+        public static readonly Color SidebarBg = Color.FromArgb(28, 28, 28);
+        public static readonly Color CanvasBg = Color.FromArgb(32, 32, 32);
+        public static readonly Color CardBg = Color.FromArgb(43, 43, 43);
+        public static readonly Color CardHover = Color.FromArgb(52, 52, 52);
+        public static readonly Color CardBorder = Color.FromArgb(58, 58, 58);
+        public static readonly Color Divider = Color.FromArgb(48, 48, 48);
+        public static readonly Color Text = Color.FromArgb(245, 245, 245);
+        public static readonly Color Muted = Color.FromArgb(164, 164, 164);
+        public static readonly Color Subtle = Color.FromArgb(124, 124, 124);
+        public static readonly Color Accent = Color.FromArgb(96, 205, 255);
+        public static readonly Color AccentHover = Color.FromArgb(122, 215, 255);
+        public static readonly Color ButtonBg = Color.FromArgb(54, 54, 54);
+        public static readonly Color ButtonHover = Color.FromArgb(66, 66, 66);
+        public static readonly Color ButtonBorder = Color.FromArgb(74, 74, 74);
+    }
+
+    internal sealed class FluentCard : Panel
+    {
+        public FluentCard()
+        {
+            DoubleBuffered = true;
+            BackColor = FluentColors.CanvasBg;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            var rc = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            using (var p = GlyphRenderer.RoundRect(rc, 8f))
+            using (var br = new SolidBrush(FluentColors.CardBg))
+            using (var pen = new Pen(FluentColors.CardBorder, 1f))
+            {
+                g.FillPath(br, p);
+                g.DrawPath(pen, p);
+            }
+        }
+    }
+
+    internal sealed class FluentToggle : Control
+    {
+        bool isChecked;
+        bool hovered;
+        public event EventHandler CheckedChanged;
+
+        public bool Checked
+        {
+            get { return isChecked; }
+            set { if (isChecked != value) { isChecked = value; Invalidate(); } }
+        }
+
+        public bool ShowStateLabel { get; set; }
+
+        public FluentToggle()
+        {
+            DoubleBuffered = true;
+            ShowStateLabel = true;
+            Size = new Size(76, 26);
+            Cursor = Cursors.Hand;
+            BackColor = FluentColors.CardBg;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hovered = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnClick(EventArgs e)
+        {
+            if (!Enabled) return;
+            isChecked = !isChecked;
+            Invalidate();
+            var h = CheckedChanged;
+            if (h != null) h(this, EventArgs.Empty);
+            base.OnClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            int swW = 40, swH = 20;
+            int swX = Width - swW - 1;
+            int swY = (Height - swH) / 2;
+
+            if (ShowStateLabel)
+            {
+                string lbl = isChecked ? L10n.T("on") : L10n.T("off");
+                using (var f = new Font("Segoe UI", 8.5f))
+                    TextRenderer.DrawText(g, lbl, f, new Rectangle(0, 0, swX - 8, Height),
+                        Enabled ? (isChecked ? FluentColors.Text : FluentColors.Muted) : FluentColors.Subtle,
+                        TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            }
+
+            var trackRc = new RectangleF(swX, swY, swW, swH);
+            using (var p = GlyphRenderer.RoundRect(trackRc, swH / 2f))
+            {
+                if (isChecked)
+                {
+                    Color fill = !Enabled ? Color.FromArgb(70, 110, 130) : (hovered ? FluentColors.AccentHover : FluentColors.Accent);
+                    using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+                }
+                else
+                {
+                    Color fill = hovered && Enabled ? Color.FromArgb(52, 52, 52) : Color.FromArgb(35, 35, 35);
+                    Color bord = !Enabled ? Color.FromArgb(80, 80, 80) : (hovered ? Color.FromArgb(180, 180, 180) : Color.FromArgb(142, 142, 142));
+                    using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+                    using (var pen = new Pen(bord, 1.25f)) g.DrawPath(pen, p);
+                }
+            }
+
+            float knobDia = hovered && Enabled ? 13f : 12f;
+            float knobY = swY + (swH - knobDia) / 2f;
+            float knobX = isChecked ? (swX + swW - knobDia - 4f) : (swX + 4f);
+            Color knobCol = isChecked ? Color.FromArgb(20, 20, 20) : (Enabled ? Color.FromArgb(215, 215, 215) : Color.FromArgb(120, 120, 120));
+            using (var kb = new SolidBrush(knobCol))
+                g.FillEllipse(kb, knobX, knobY, knobDia, knobDia);
+        }
+    }
+
+    internal sealed class FluentButton : Control
+    {
+        bool hovered;
+        bool pressed;
+        public bool Accent { get; set; }
+
+        public FluentButton()
+        {
+            DoubleBuffered = true;
+            Size = new Size(140, 32);
+            Cursor = Cursors.Hand;
+            Font = new Font("Segoe UI", 9f);
+            BackColor = FluentColors.CardBg;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hovered = false; pressed = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            var rc = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Color fill, border, fg;
+            if (Accent)
+            {
+                fill = pressed ? Color.FromArgb(74, 185, 235) : (hovered ? FluentColors.AccentHover : FluentColors.Accent);
+                border = fill;
+                fg = Color.FromArgb(16, 16, 16);
+            }
+            else
+            {
+                fill = pressed ? Color.FromArgb(44, 44, 44) : (hovered ? FluentColors.ButtonHover : FluentColors.ButtonBg);
+                border = hovered ? Color.FromArgb(95, 95, 95) : FluentColors.ButtonBorder;
+                fg = Enabled ? FluentColors.Text : FluentColors.Subtle;
+            }
+
+            using (var p = GlyphRenderer.RoundRect(rc, 6f))
+            using (var b = new SolidBrush(fill))
+            using (var pen = new Pen(border, 1f))
+            {
+                g.FillPath(b, p);
+                g.DrawPath(pen, p);
+            }
+
+            using (var f = new Font(Font.FontFamily, Font.Size, Accent ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, Text, f, new Rectangle(0, 0, Width, Height), fg,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    internal sealed class FluentSegment : Control
+    {
+        readonly string[] options;
+        int selectedIndex;
+        int hoverIndex = -1;
+        public event EventHandler SelectedIndexChanged;
+
+        public int SelectedIndex
+        {
+            get { return selectedIndex; }
+            set { if (value >= 0 && value < options.Length && selectedIndex != value) { selectedIndex = value; Invalidate(); } }
+        }
+
+        public FluentSegment(string[] opts, int initialIndex)
+        {
+            options = opts;
+            selectedIndex = Math.Max(0, Math.Min(initialIndex, opts.Length - 1));
+            DoubleBuffered = true;
+            Cursor = Cursors.Hand;
+            BackColor = FluentColors.CardBg;
+            Height = 30;
+            Font = new Font("Segoe UI", 8.6f);
+        }
+
+        int HitIndex(int x)
+        {
+            if (options.Length == 0) return -1;
+            int idx = (x * options.Length) / Math.Max(1, Width);
+            return Math.Max(0, Math.Min(options.Length - 1, idx));
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int h = HitIndex(e.X);
+            if (h != hoverIndex) { hoverIndex = h; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            hoverIndex = -1;
+            Invalidate();
+            base.OnMouseLeave(e);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            int idx = HitIndex(e.X);
+            if (idx >= 0 && idx != selectedIndex)
+            {
+                selectedIndex = idx;
+                Invalidate();
+                var h = SelectedIndexChanged;
+                if (h != null) h(this, EventArgs.Empty);
+            }
+            base.OnMouseClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            var outer = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            using (var p = GlyphRenderer.RoundRect(outer, 6f))
+            using (var b = new SolidBrush(Color.FromArgb(30, 30, 30)))
+            using (var pen = new Pen(FluentColors.CardBorder, 1f))
+            {
+                g.FillPath(b, p);
+                g.DrawPath(pen, p);
+            }
+
+            float segW = (Width - 4f) / Math.Max(1, options.Length);
+            for (int i = 0; i < options.Length; i++)
+            {
+                var rc = new RectangleF(2f + i * segW, 2f, segW, Height - 4f);
+                bool sel = i == selectedIndex;
+                bool hov = i == hoverIndex;
+                if (sel || hov)
+                {
+                    using (var sp = GlyphRenderer.RoundRect(rc, 4.5f))
+                    using (var sb = new SolidBrush(sel ? Color.FromArgb(62, 62, 62) : Color.FromArgb(44, 44, 44)))
+                        g.FillPath(sb, sp);
+                }
+                if (sel)
+                {
+                    float barW = Math.Min(22f, segW * 0.45f);
+                    using (var ap = GlyphRenderer.RoundRect(new RectangleF(rc.X + (rc.Width - barW) / 2f, rc.Bottom - 2.6f, barW, 2.2f), 1.1f))
+                    using (var ab = new SolidBrush(FluentColors.Accent))
+                        g.FillPath(ab, ap);
+                }
+                using (var f = new Font("Segoe UI", 8.5f, sel ? FontStyle.Bold : FontStyle.Regular))
+                    TextRenderer.DrawText(g, options[i], f, Rectangle.Round(rc),
+                        sel ? FluentColors.Text : FluentColors.Muted,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+        }
+    }
+
+    internal sealed class FluentRadioRow : Control
+    {
+        bool selected;
+        bool hovered;
+        public string Value { get; set; }
+
+        public bool Selected
+        {
+            get { return selected; }
+            set { if (selected != value) { selected = value; Invalidate(); } }
+        }
+
+        public FluentRadioRow(string label, string val, bool sel)
+        {
+            Text = label;
+            Value = val;
+            selected = sel;
+            DoubleBuffered = true;
+            Height = 36;
+            Cursor = Cursors.Hand;
+            BackColor = FluentColors.CardBg;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hovered = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            if (hovered || selected)
+            {
+                using (var p = GlyphRenderer.RoundRect(new RectangleF(0, 1, Width - 1, Height - 2), 6f))
+                using (var b = new SolidBrush(hovered ? FluentColors.CardHover : Color.FromArgb(48, 48, 48)))
+                    g.FillPath(b, p);
+            }
+
+            int r = 16;
+            int rx = 10, ry = (Height - r) / 2;
+            if (selected)
+            {
+                using (var b = new SolidBrush(FluentColors.Accent)) g.FillEllipse(b, rx, ry, r, r);
+                using (var inner = new SolidBrush(Color.FromArgb(20, 20, 20))) g.FillEllipse(inner, rx + 4.5f, ry + 4.5f, r - 9f, r - 9f);
+            }
+            else
+            {
+                using (var pen = new Pen(hovered ? Color.FromArgb(190, 190, 190) : Color.FromArgb(135, 135, 135), 1.4f))
+                    g.DrawEllipse(pen, rx + 0.5f, ry + 0.5f, r - 1f, r - 1f);
+            }
+
+            using (var f = new Font("Segoe UI", 9.1f, selected ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, Text, f, new Rectangle(rx + r + 10, 0, Width - rx - r - 14, Height),
+                    selected ? FluentColors.Text : Color.FromArgb(220, 220, 220),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    internal sealed class FluentPreviewStrip : Control
+    {
+        public IconStyle PreviewStyle { get; set; }
+        public int PreviewDiameter { get; set; }
+
+        public FluentPreviewStrip()
+        {
+            DoubleBuffered = true;
+            BackColor = FluentColors.CardBg;
+            PreviewStyle = IconStyle.RingDevice;
+            PreviewDiameter = 24;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            // Pasek symulujacy ciemny pasek zadan Windows 11
+            var barRc = new RectangleF(0, 4, Width - 1, Height - 8);
+            using (var p = GlyphRenderer.RoundRect(barRc, 7f))
+            using (var b = new SolidBrush(Color.FromArgb(24, 24, 24)))
+            using (var pen = new Pen(Color.FromArgb(54, 54, 54), 1f))
+            {
+                g.FillPath(b, p);
+                g.DrawPath(pen, p);
+            }
+
+            using (var fLbl = new Font("Segoe UI", 8.2f))
+                TextRenderer.DrawText(g, L10n.T("preview_lbl"), fLbl, new Rectangle(14, 4, 158, Height - 8), FluentColors.Muted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+
+            var samples = new[]
+            {
+                new { Kind = DeviceKind.Headset, Pct = 67, Chg = false },
+                new { Kind = DeviceKind.Mouse, Pct = 35, Chg = false },
+                new { Kind = DeviceKind.Keyboard, Pct = 97, Chg = false },
+                new { Kind = DeviceKind.Gamepad, Pct = 82, Chg = true }
+            };
+
+            int iconW = 36, iconH = 40;
+            int rightClockW = 68;
+            int startX = Width - rightClockW - samples.Length * (iconW + 2) - 8;
+            int iy = (Height - iconH) / 2;
+
+            for (int i = 0; i < samples.Length; i++)
+            {
+                var s = samples[i];
+                using (var bmp = GlyphRenderer.RenderRingBitmap(iconW, iconH, PreviewDiameter, s.Kind, s.Pct, s.Chg, false, PreviewStyle, false, i == 2, false))
+                    g.DrawImage(bmp, startX + i * (iconW + 2), iy);
+            }
+
+            // Zegar jak na pasku Windows 11
+            using (var fClk = new Font("Segoe UI", 8.0f))
+            {
+                TextRenderer.DrawText(g, DateTime.Now.ToString("HH:mm"), fClk, new Rectangle(Width - rightClockW - 8, 9, rightClockW, 16), FluentColors.Text,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(g, DateTime.Now.ToString("dd.MM.yyyy"), fClk, new Rectangle(Width - rightClockW - 8, 25, rightClockW, 16), FluentColors.Muted,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            }
+        }
+    }
+
+    internal sealed class FluentStyleTile : Control
+    {
+        public readonly IconStyle StyleValue;
+        public readonly string Title;
+        bool selected;
+        bool hovered;
+
+        public bool Selected
+        {
+            get { return selected; }
+            set { if (selected != value) { selected = value; Invalidate(); } }
+        }
+
+        public FluentStyleTile(IconStyle st, string title, bool isSelected)
+        {
+            StyleValue = st;
+            Title = title;
+            selected = isSelected;
+            DoubleBuffered = true;
+            Cursor = Cursors.Hand;
+            BackColor = FluentColors.CardBg;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hovered = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            var rc = new RectangleF(1f, 1f, Width - 2.5f, Height - 2.5f);
+            Color fill = selected ? Color.FromArgb(34, 44, 52) : (hovered ? Color.FromArgb(50, 50, 50) : Color.FromArgb(34, 34, 34));
+            Color border = selected ? FluentColors.Accent : (hovered ? Color.FromArgb(90, 90, 90) : Color.FromArgb(58, 58, 58));
+
+            using (var p = GlyphRenderer.RoundRect(rc, 7f))
+            using (var b = new SolidBrush(fill))
+            using (var pen = new Pen(border, selected ? 1.6f : 1f))
+            {
+                g.FillPath(b, p);
+                g.DrawPath(pen, p);
+            }
+
+            // Dwie przykladowe ikony obok siebie (klawiatura 85% + myszka 38% lub ladowanie)
+            int iw = 34, ih = 34, gap = 8;
+            int sx = (Width - (iw * 2 + gap)) / 2;
+            int sy = 10;
+            using (var b1 = GlyphRenderer.RenderRingBitmap(iw, ih, 26, DeviceKind.Keyboard, 86, false, false, StyleValue, false, false, false))
+            using (var b2 = GlyphRenderer.RenderRingBitmap(iw, ih, 26, DeviceKind.Mouse, 36, false, false, StyleValue, false, false, false))
+            {
+                g.DrawImage(b1, sx, sy);
+                g.DrawImage(b2, sx + iw + gap, sy);
+            }
+
+            // Znacznik wyboru w prawym gornym rogu
+            if (selected)
+            {
+                int dr = 14;
+                int dx = Width - dr - 6, dy = 6;
+                using (var ab = new SolidBrush(FluentColors.Accent))
+                    g.FillEllipse(ab, dx, dy, dr, dr);
+                using (var cp = new Pen(Color.FromArgb(18, 18, 18), 1.7f))
+                {
+                    cp.StartCap = LineCap.Round; cp.EndCap = LineCap.Round; cp.LineJoin = LineJoin.Round;
+                    g.DrawLines(cp, new[] {
+                        new PointF(dx + 3.6f, dy + 7.2f),
+                        new PointF(dx + 6.0f, dy + 9.6f),
+                        new PointF(dx + 10.4f, dy + 4.8f)
+                    });
+                }
+            }
+
+            using (var f = new Font("Segoe UI", 8.3f, selected ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, Title, f, new Rectangle(4, Height - 26, Width - 8, 22),
+                    selected ? FluentColors.Text : Color.FromArgb(205, 205, 205),
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    internal sealed class FluentDropdown : Control
+    {
+        bool hovered;
+        bool pressed;
+        public string DisplayText { get; set; }
+
+        public FluentDropdown(string text)
+        {
+            DisplayText = text;
+            DoubleBuffered = true;
+            Size = new Size(168, 32);
+            Cursor = Cursors.Hand;
+            BackColor = FluentColors.CardBg;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hovered = false; pressed = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            var rc = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Color fill = pressed ? Color.FromArgb(44, 44, 44) : (hovered ? FluentColors.ButtonHover : FluentColors.ButtonBg);
+            Color border = hovered ? Color.FromArgb(100, 100, 100) : FluentColors.ButtonBorder;
+
+            using (var p = GlyphRenderer.RoundRect(rc, 6f))
+            using (var b = new SolidBrush(fill))
+            using (var pen = new Pen(border, 1f))
+            {
+                g.FillPath(b, p);
+                g.DrawPath(pen, p);
+            }
+
+            using (var f = new Font("Segoe UI", 9.0f))
+                TextRenderer.DrawText(g, DisplayText ?? "", f, new Rectangle(12, 0, Width - 34, Height),
+                    FluentColors.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+            // Strzalka w dol po prawej
+            float cx = Width - 16f, cy = Height / 2f;
+            using (var pen = new Pen(FluentColors.Muted, 1.5f))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round; pen.LineJoin = LineJoin.Round;
+                g.DrawLines(pen, new[] {
+                    new PointF(cx - 4f, cy - 2f),
+                    new PointF(cx, cy + 2.2f),
+                    new PointF(cx + 4f, cy - 2f)
+                });
+            }
+        }
+    }
+
+    internal sealed class SettingsForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hWnd, string appName, string idList);
+        [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+
+        readonly AppSettings settings;
+        List<DeviceState> devices;
+        readonly Action onSettingsChanged;
+        readonly Action onRefreshRequested;
+        readonly Action onResetOffsets;
+        readonly Action onClearHistory;
+        readonly Action onTestNotification;
+        readonly Action<DeviceState, bool> onDeviceToggled;
+
+        readonly Panel sidebarPanel = new Panel();
+        readonly Panel contentPanel = new Panel();
+        readonly Panel[] navButtons = new Panel[5];
+        readonly string[] navKeys = { "nav_general", "nav_devices", "nav_appearance", "nav_notifications", "nav_about" };
+
+        int activeTab = 0;
+        int hoverNav = -1;
+        Icon appIcon;
+        FluentPreviewStrip previewStrip;
+        Panel devicesListHost;
+
+        const int SidebarW = 200;
+        const int CardW = 498;
+        const int CardX = 24;
+
+        public SettingsForm(
+            AppSettings appSettings,
+            List<DeviceState> currentDevices,
+            Action settingsChanged,
+            Action refreshRequested,
+            Action resetOffsets,
+            Action clearHistory,
+            Action testNotification,
+            Action<DeviceState, bool> deviceToggled)
+        {
+            settings = appSettings;
+            devices = currentDevices ?? new List<DeviceState>();
+            onSettingsChanged = settingsChanged;
+            onRefreshRequested = refreshRequested;
+            onResetOffsets = resetOffsets;
+            onClearHistory = clearHistory;
+            onTestNotification = testNotification;
+            onDeviceToggled = deviceToggled;
+
+            Text = L10n.T("win_title");
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(760, 560);
+            BackColor = FluentColors.CanvasBg;
+            ForeColor = FluentColors.Text;
+            Font = new Font("Segoe UI", 9.5f);
+            DoubleBuffered = true;
+
+            try
+            {
+                using (var bmp = GlyphRenderer.RenderRingBitmap(32, 32, 28, DeviceKind.Keyboard, 92, false, false, IconStyle.RingDevice, false, false, false))
+                {
+                    IntPtr h = bmp.GetHicon();
+                    using (var tmp = Icon.FromHandle(h)) appIcon = (Icon)tmp.Clone();
+                    DestroyIcon(h);
+                    Icon = appIcon;
+                }
+            }
+            catch { }
+
+            BuildLayout();
+            SelectTab(0);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
+                int captionCol = 0x001C1C1C; // BGR = #1C1C1C (pasuje do paska bocznego)
+                DwmSetWindowAttribute(Handle, 35, ref captionCol, sizeof(int));
+                int round = 2;
+                DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+            }
+            catch { }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && appIcon != null) { appIcon.Dispose(); appIcon = null; }
+            base.Dispose(disposing);
+        }
+
+        void BuildLayout()
+        {
+            sidebarPanel.SetBounds(0, 0, SidebarW, ClientSize.Height);
+            sidebarPanel.BackColor = FluentColors.SidebarBg;
+            sidebarPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            sidebarPanel.Paint += OnSidebarPaint;
+            Controls.Add(sidebarPanel);
+
+            for (int i = 0; i < navKeys.Length; i++)
+            {
+                int idx = i;
+                var btn = new Panel();
+                btn.SetBounds(10, 80 + i * 44, SidebarW - 20, 38);
+                btn.BackColor = FluentColors.SidebarBg;
+                btn.Cursor = Cursors.Hand;
+                typeof(Panel).InvokeMember("DoubleBuffered",
+                    System.Reflection.BindingFlags.SetProperty | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                    null, btn, new object[] { true });
+
+                btn.Paint += delegate (object s, PaintEventArgs pe) { PaintNavItem(pe.Graphics, btn.ClientRectangle, idx); };
+                btn.MouseEnter += delegate { hoverNav = idx; btn.Invalidate(); };
+                btn.MouseLeave += delegate { if (hoverNav == idx) { hoverNav = -1; btn.Invalidate(); } };
+                btn.Click += delegate { SelectTab(idx); };
+                navButtons[i] = btn;
+                sidebarPanel.Controls.Add(btn);
+            }
+
+            contentPanel.SetBounds(SidebarW, 0, ClientSize.Width - SidebarW, ClientSize.Height);
+            contentPanel.BackColor = FluentColors.CanvasBg;
+            contentPanel.AutoScroll = true;
+            contentPanel.HorizontalScroll.Enabled = false;
+            contentPanel.HorizontalScroll.Visible = false;
+            contentPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            contentPanel.HandleCreated += delegate
+            {
+                try { SetWindowTheme(contentPanel.Handle, "DarkMode_Explorer", null); } catch { }
+            };
+            Controls.Add(contentPanel);
+        }
+
+        void OnSidebarPaint(object sender, PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            // Naglowek aplikacji w lewym pasku
+            using (var bmp = GlyphRenderer.RenderRingBitmap(32, 32, 26, DeviceKind.Keyboard, 95, false, false, IconStyle.RingDevice, false, false, false))
+                g.DrawImage(bmp, 16, 18);
+
+            using (var fApp = new Font("Segoe UI Semibold", 9.8f))
+            using (var fVer = new Font("Segoe UI", 8.0f))
+            {
+                TextRenderer.DrawText(g, "Battery Monitor", fApp, new Rectangle(54, 17, 138, 19), FluentColors.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(g, L10n.T("ver_prefix") + AppSettings.AppVersion, fVer, new Rectangle(54, 35, 138, 16), FluentColors.Subtle, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            }
+
+            using (var pen = new Pen(FluentColors.Divider, 1f))
+                g.DrawLine(pen, SidebarW - 1, 0, SidebarW - 1, sidebarPanel.Height);
+        }
+
+        void PaintNavItem(Graphics g, Rectangle rc, int idx)
+        {
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(FluentColors.SidebarBg);
+
+            bool sel = idx == activeTab;
+            bool hov = idx == hoverNav;
+            if (sel || hov)
+            {
+                using (var p = GlyphRenderer.RoundRect(new RectangleF(0, 0, rc.Width - 1, rc.Height - 1), 6f))
+                using (var b = new SolidBrush(sel ? Color.FromArgb(46, 46, 46) : Color.FromArgb(39, 39, 39)))
+                    g.FillPath(b, p);
+            }
+            if (sel)
+            {
+                using (var ap = GlyphRenderer.RoundRect(new RectangleF(2, 10, 3, rc.Height - 20), 1.5f))
+                using (var ab = new SolidBrush(FluentColors.Accent))
+                    g.FillPath(ab, ap);
+            }
+
+            Color iconCol = sel ? FluentColors.Text : Color.FromArgb(196, 196, 196);
+            float ix = 14, iy = (rc.Height - 16) / 2f;
+            if (idx == 0) FluentIcons.DrawSliders(g, ix, iy, 16, iconCol);
+            else if (idx == 1) FluentIcons.DrawDevices(g, ix, iy, 16, iconCol);
+            else if (idx == 2) FluentIcons.DrawAppearance(g, ix, iy, 16, iconCol);
+            else if (idx == 3) FluentIcons.DrawBell(g, ix, iy, 16, iconCol);
+            else FluentIcons.DrawInfo(g, ix, iy, 16, iconCol);
+
+            using (var f = new Font("Segoe UI", 9.5f, sel ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, L10n.T(navKeys[idx]), f, new Rectangle(40, 0, rc.Width - 46, rc.Height),
+                    sel ? FluentColors.Text : Color.FromArgb(215, 215, 215),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
+
+        public void SelectTab(int index)
+        {
+            activeTab = Math.Max(0, Math.Min(navKeys.Length - 1, index));
+            Text = L10n.T("win_title");
+            sidebarPanel.Invalidate();
+            foreach (var b in navButtons) if (b != null) b.Invalidate();
+
+            contentPanel.SuspendLayout();
+            contentPanel.Controls.Clear();
+            contentPanel.AutoScrollPosition = new Point(0, 0);
+            previewStrip = null;
+            devicesListHost = null;
+
+            if (activeTab == 0) BuildGeneralTab();
+            else if (activeTab == 1) BuildDevicesTab();
+            else if (activeTab == 2) BuildAppearanceTab();
+            else if (activeTab == 3) BuildNotificationsTab();
+            else BuildAboutTab();
+
+            contentPanel.ResumeLayout(true);
+        }
+
+        public void RefreshDevices(List<DeviceState> latest)
+        {
+            devices = latest ?? new List<DeviceState>();
+            if (activeTab == 1 && !IsDisposed)
+                PopulateDevicesList();
+        }
+
+        void AddSectionHeader(string title, string subtitle)
+        {
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = new Font("Segoe UI Semibold", 15.5f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CanvasBg,
+                Location = new Point(CardX, 18),
+                Size = new Size(CardW, 30)
+            };
+            var lblSub = new Label
+            {
+                Text = subtitle,
+                Font = new Font("Segoe UI", 8.8f),
+                ForeColor = FluentColors.Muted,
+                BackColor = FluentColors.CanvasBg,
+                Location = new Point(CardX, 49),
+                Size = new Size(CardW, 20)
+            };
+            contentPanel.Controls.Add(lblTitle);
+            contentPanel.Controls.Add(lblSub);
+        }
+
+        FluentCard AddSettingRowCard(int y, string title, string subtitle, Control rightControl, int height)
+        {
+            var card = new FluentCard();
+            card.SetBounds(CardX, y, CardW, height);
+
+            int textW = CardW - rightControl.Width - 36;
+            var lTitle = new Label
+            {
+                Text = title,
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 9.6f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 11),
+                Size = new Size(textW, 20),
+                AutoEllipsis = true
+            };
+            var lSub = new Label
+            {
+                Text = subtitle,
+                UseMnemonic = false,
+                Font = new Font("Segoe UI", 8.3f),
+                ForeColor = FluentColors.Muted,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 32),
+                Size = new Size(textW, 20),
+                AutoEllipsis = true
+            };
+            rightControl.Location = new Point(CardW - rightControl.Width - 16, (height - rightControl.Height) / 2);
+
+            card.Controls.Add(lTitle);
+            card.Controls.Add(lSub);
+            card.Controls.Add(rightControl);
+            contentPanel.Controls.Add(card);
+            return card;
+        }
+
+        void AddSpacer(int y)
+        {
+            var sp = new Panel { Location = new Point(0, y), Size = new Size(10, 18), BackColor = FluentColors.CanvasBg };
+            contentPanel.Controls.Add(sp);
+        }
+
+        void NotifyChanged()
+        {
+            settings.Save();
+            if (onSettingsChanged != null) onSettingsChanged();
+        }
+
+        void BuildGeneralTab()
+        {
+            AddSectionHeader(L10n.T("nav_general"), L10n.T("gen_sub"));
+            int y = 80;
+
+            var ddLang = new FluentDropdown(L10n.GetDisplayName(settings.Language)) { Width = 172 };
+            ddLang.Click += delegate
+            {
+                var langMenu = new DarkContextMenuStrip();
+                for (int i = 0; i < L10n.Options.Length; i++)
+                {
+                    if (i == 1) langMenu.Items.Add(new ToolStripSeparator());
+                    var opt = L10n.Options[i];
+                    var mi = new ToolStripMenuItem(opt.DisplayName);
+                    mi.Checked = string.Equals(settings.Language, opt.Code, StringComparison.OrdinalIgnoreCase);
+                    mi.Click += delegate
+                    {
+                        settings.Language = opt.Code;
+                        L10n.SetLanguage(opt.Code);
+                        NotifyChanged();
+                        SelectTab(activeTab);
+                    };
+                    langMenu.Items.Add(mi);
+                }
+                langMenu.Closed += delegate { langMenu.Dispose(); };
+                langMenu.Show(ddLang, new Point(0, ddLang.Height + 2));
+            };
+            AddSettingRowCard(y, L10n.T("lang_title"), L10n.T("lang_sub"), ddLang, 62);
+            y += 70;
+
+            var tAuto = new FluentToggle { Checked = AppSettings.IsAutostart() };
+            tAuto.CheckedChanged += delegate { AppSettings.SetAutostart(tAuto.Checked); };
+            AddSettingRowCard(y, L10n.T("auto_title"), L10n.T("auto_sub"), tAuto, 62);
+            y += 70;
+
+            int[] pollVals = { 5, 10, 15, 30, 60 };
+            int pollIdx = Array.IndexOf(pollVals, settings.PollIntervalSec);
+            if (pollIdx < 0) pollIdx = 1;
+            var segPoll = new FluentSegment(new[] { "5 s", "10 s", "15 s", "30 s", "60 s" }, pollIdx) { Width = 205 };
+            segPoll.SelectedIndexChanged += delegate
+            {
+                settings.PollIntervalSec = pollVals[segPoll.SelectedIndex];
+                NotifyChanged();
+            };
+            AddSettingRowCard(y, L10n.T("poll_title"), L10n.T("poll_sub"), segPoll, 62);
+            y += 70;
+
+            var segClick = new FluentSegment(new[] { L10n.T("click_detail"), L10n.T("click_list") }, settings.ClickOpensDetail ? 0 : 1) { Width = 158 };
+            segClick.SelectedIndexChanged += delegate
+            {
+                settings.ClickOpensDetail = (segClick.SelectedIndex == 0);
+                NotifyChanged();
+            };
+            AddSettingRowCard(y, L10n.T("click_title"), L10n.T("click_sub"), segClick, 62);
+            y += 70;
+
+            var tTray = new FluentToggle { Checked = settings.ShowTrayIcon };
+            tTray.CheckedChanged += delegate
+            {
+                settings.ShowTrayIcon = tTray.Checked;
+                NotifyChanged();
+            };
+            AddSettingRowCard(y, L10n.T("tray_title"), L10n.T("tray_sub"), tTray, 62);
+            y += 70;
+
+            // Karta wyboru monitora
+            var screens = Screen.AllScreens;
+            int monCardH = 44 + (screens.Length + 1) * 38 + 54;
+            var monCard = new FluentCard();
+            monCard.SetBounds(CardX, y, CardW, monCardH);
+
+            monCard.Controls.Add(new Label
+            {
+                Text = L10n.T("mon_card"),
+                Font = new Font("Segoe UI Semibold", 9.6f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 12),
+                Size = new Size(CardW - 32, 22)
+            });
+
+            var radios = new List<FluentRadioRow>();
+            int ry = 40;
+            for (int i = 0; i < screens.Length; i++)
+            {
+                var scr = screens[i];
+                string dev = scr.DeviceName;
+                bool isSel = string.Equals(settings.SelectedMonitor, dev, StringComparison.OrdinalIgnoreCase);
+                var row = new FluentRadioRow(TaskbarHelper.DescribeScreen(scr, i + 1), dev, isSel);
+                row.SetBounds(12, ry, CardW - 24, 34);
+                radios.Add(row);
+                monCard.Controls.Add(row);
+                ry += 38;
+            }
+            var allRow = new FluentRadioRow(L10n.T("all_monitors"), "ALL", string.Equals(settings.SelectedMonitor, "ALL", StringComparison.OrdinalIgnoreCase));
+            allRow.SetBounds(12, ry, CardW - 24, 34);
+            radios.Add(allRow);
+            monCard.Controls.Add(allRow);
+            ry += 44;
+
+            foreach (var r in radios)
+            {
+                var cur = r;
+                cur.Click += delegate
+                {
+                    foreach (var other in radios) other.Selected = (other == cur);
+                    settings.SelectedMonitor = cur.Value;
+                    NotifyChanged();
+                };
+            }
+
+            monCard.Controls.Add(new Label
+            {
+                Text = L10n.T("drag_hint"),
+                Font = new Font("Segoe UI", 8.1f),
+                ForeColor = FluentColors.Subtle,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, ry + 7),
+                Size = new Size(CardW - 180, 20)
+            });
+
+            var btnReset = new FluentButton { Text = L10n.T("reset_pos"), Size = new Size(132, 30), Location = new Point(CardW - 148, ry + 1) };
+            btnReset.Click += delegate { if (onResetOffsets != null) onResetOffsets(); };
+            monCard.Controls.Add(btnReset);
+
+            contentPanel.Controls.Add(monCard);
+            AddSpacer(y + monCardH);
+        }
+
+        void BuildDevicesTab()
+        {
+            AddSectionHeader(L10n.T("nav_devices"), L10n.T("dev_sub"));
+
+            var topBar = new FluentCard();
+            topBar.SetBounds(CardX, 80, CardW, 56);
+
+            var btnRef = new FluentButton { Text = L10n.T("btn_refresh_dev"), Accent = true, Size = new Size(156, 32), Location = new Point(14, 12) };
+            btnRef.Click += delegate { if (onRefreshRequested != null) onRefreshRequested(); };
+
+            var btnClr = new FluentButton { Text = L10n.T("btn_clear_hist"), Size = new Size(168, 32), Location = new Point(CardW - 182, 12) };
+            btnClr.Click += delegate
+            {
+                if (onClearHistory != null) onClearHistory();
+                btnClr.Text = L10n.T("hist_cleared");
+                var t = new System.Windows.Forms.Timer { Interval = 2200 };
+                t.Tick += delegate { t.Stop(); t.Dispose(); if (!btnClr.IsDisposed) btnClr.Text = L10n.T("btn_clear_hist"); };
+                t.Start();
+            };
+
+            topBar.Controls.Add(btnRef);
+            topBar.Controls.Add(btnClr);
+            contentPanel.Controls.Add(topBar);
+
+            devicesListHost = new Panel
+            {
+                Location = new Point(CardX, 146),
+                Width = CardW,
+                Height = 200,
+                BackColor = FluentColors.CanvasBg
+            };
+            contentPanel.Controls.Add(devicesListHost);
+            PopulateDevicesList();
+        }
+
+        void PopulateDevicesList()
+        {
+            if (devicesListHost == null || devicesListHost.IsDisposed) return;
+            devicesListHost.SuspendLayout();
+            devicesListHost.Controls.Clear();
+
+            int y = 0;
+            int shown = 0;
+            foreach (var d in devices)
+            {
+                if (!d.Active) continue;
+                shown++;
+                var dev = d;
+                var card = new FluentCard();
+                card.SetBounds(0, y, CardW, 74);
+
+                int pct; bool chg, slp; string mode, sub;
+                dev.GetCardTexts(out pct, out chg, out slp, out mode, out sub);
+                var est = BatteryHistory.Estimate(dev);
+
+                var pic = new PictureBox
+                {
+                    Location = new Point(14, 15),
+                    Size = new Size(44, 44),
+                    BackColor = FluentColors.CardBg
+                };
+                pic.Image = GlyphRenderer.RenderRingBitmap(44, 44, 38, dev.Kind, pct, chg, slp, IconStyle.RingDevice, false, false, false);
+                card.Controls.Add(pic);
+
+                string pctTxt = pct >= 0 ? (pct + "%") : "--";
+                string line2 = pctTxt + "  •  " + mode;
+                if (!slp && chg && !string.IsNullOrEmpty(est.FullTime)) line2 += "  •  " + est.FullTime;
+                else if (!slp && !chg && !string.IsNullOrEmpty(est.ShortTime)) line2 += "  •  " + est.ShortTime;
+                if (dev.LastGood != null && (dev.LastGood.Dpi > 0 || dev.LastGood.PollingHz > 0))
+                    line2 += string.Format("  •  {0} DPI / {1} Hz", dev.LastGood.Dpi, dev.LastGood.PollingHz);
+
+                card.Controls.Add(new Label
+                {
+                    Text = dev.Name,
+                    Font = new Font("Segoe UI Semibold", 9.8f),
+                    ForeColor = FluentColors.Text,
+                    BackColor = FluentColors.CardBg,
+                    Location = new Point(68, 15),
+                    Size = new Size(CardW - 165, 22),
+                    AutoEllipsis = true
+                });
+                card.Controls.Add(new Label
+                {
+                    Text = line2,
+                    Font = new Font("Segoe UI", 8.4f),
+                    ForeColor = chg ? FluentColors.Accent : FluentColors.Muted,
+                    BackColor = FluentColors.CardBg,
+                    Location = new Point(68, 39),
+                    Size = new Size(CardW - 165, 20),
+                    AutoEllipsis = true
+                });
+
+                var tog = new FluentToggle { Checked = dev.Enabled, Location = new Point(CardW - 92, 24) };
+                tog.CheckedChanged += delegate
+                {
+                    if (onDeviceToggled != null) onDeviceToggled(dev, tog.Checked);
+                    tog.Checked = dev.Enabled;
+                };
+                card.Controls.Add(tog);
+
+                devicesListHost.Controls.Add(card);
+                y += 82;
+            }
+
+            if (shown == 0)
+            {
+                var empty = new FluentCard();
+                empty.SetBounds(0, 0, CardW, 88);
+                empty.Controls.Add(new Label
+                {
+                    Text = L10n.T("empty_dev_title"),
+                    Font = new Font("Segoe UI Semibold", 9.8f),
+                    ForeColor = FluentColors.Text,
+                    BackColor = FluentColors.CardBg,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Location = new Point(16, 18),
+                    Size = new Size(CardW - 32, 24)
+                });
+                empty.Controls.Add(new Label
+                {
+                    Text = L10n.T("empty_dev_sub"),
+                    Font = new Font("Segoe UI", 8.5f),
+                    ForeColor = FluentColors.Muted,
+                    BackColor = FluentColors.CardBg,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Location = new Point(16, 44),
+                    Size = new Size(CardW - 32, 22)
+                });
+                devicesListHost.Controls.Add(empty);
+                y = 96;
+            }
+
+            devicesListHost.Height = y + 16;
+            devicesListHost.ResumeLayout(true);
+        }
+
+        void BuildAppearanceTab()
+        {
+            AddSectionHeader(L10n.T("nav_appearance"), L10n.T("app_sub"));
+            int y = 80;
+
+            var prevCard = new FluentCard();
+            prevCard.SetBounds(CardX, y, CardW, 74);
+            previewStrip = new FluentPreviewStrip
+            {
+                Location = new Point(12, 11),
+                Size = new Size(CardW - 24, 52),
+                PreviewStyle = settings.Style,
+                PreviewDiameter = settings.RingDiameter
+            };
+            prevCard.Controls.Add(previewStrip);
+            contentPanel.Controls.Add(prevCard);
+            y += 82;
+
+            // Karta wyboru 6 stylów ikon baterii (siatka 3x2)
+            var styleCard = new FluentCard();
+            styleCard.SetBounds(CardX, y, CardW, 238);
+            styleCard.Controls.Add(new Label
+            {
+                Text = L10n.T("style_title"),
+                Font = new Font("Segoe UI Semibold", 9.6f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 12),
+                Size = new Size(CardW - 32, 20)
+            });
+            styleCard.Controls.Add(new Label
+            {
+                Text = L10n.T("style_sub"),
+                Font = new Font("Segoe UI", 8.2f),
+                ForeColor = FluentColors.Muted,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 32),
+                Size = new Size(CardW - 32, 18)
+            });
+
+            var styleDefs = new[]
+            {
+                new { Style = IconStyle.RingDevice,        Name = L10n.T("st_ring_dev") },
+                new { Style = IconStyle.RingPercent,       Name = L10n.T("st_ring_pct") },
+                new { Style = IconStyle.DeviceBar,         Name = L10n.T("st_dev_bar") },
+                new { Style = IconStyle.PercentBar,        Name = L10n.T("st_pct_bar") },
+                new { Style = IconStyle.BatteryHorizontal, Name = L10n.T("st_batt_h") },
+                new { Style = IconStyle.GaugeArc,          Name = L10n.T("st_gauge") }
+            };
+
+            var tiles = new List<FluentStyleTile>();
+            int tileW = 148, tileH = 76, gapX = 11, gapY = 10;
+            for (int i = 0; i < styleDefs.Length; i++)
+            {
+                var def = styleDefs[i];
+                int col = i % 3;
+                int row = i / 3;
+                var tile = new FluentStyleTile(def.Style, def.Name, settings.Style == def.Style);
+                tile.SetBounds(16 + col * (tileW + gapX), 58 + row * (tileH + gapY), tileW, tileH);
+                tiles.Add(tile);
+                styleCard.Controls.Add(tile);
+            }
+
+            foreach (var t in tiles)
+            {
+                var cur = t;
+                cur.Click += delegate
+                {
+                    foreach (var other in tiles) other.Selected = (other == cur);
+                    settings.Style = cur.StyleValue;
+                    if (previewStrip != null) { previewStrip.PreviewStyle = settings.Style; previewStrip.Invalidate(); }
+                    NotifyChanged();
+                };
+            }
+
+            contentPanel.Controls.Add(styleCard);
+            y += 246;
+
+            int[] sizes = { 20, 24, 28 };
+            int szIdx = Array.IndexOf(sizes, settings.RingDiameter);
+            if (szIdx < 0) szIdx = 1;
+            var segSize = new FluentSegment(new[] { L10n.T("sz_small"), L10n.T("sz_normal"), L10n.T("sz_large") }, szIdx) { Width = 198 };
+            segSize.SelectedIndexChanged += delegate
+            {
+                settings.RingDiameter = sizes[segSize.SelectedIndex];
+                if (previewStrip != null) { previewStrip.PreviewDiameter = settings.RingDiameter; previewStrip.Invalidate(); }
+                NotifyChanged();
+            };
+            AddSettingRowCard(y, L10n.T("size_title"), L10n.T("size_sub"), segSize, 62);
+            y += 70;
+
+            var tDpi = new FluentToggle { Checked = settings.ShowDpiHzTooltip };
+            tDpi.CheckedChanged += delegate
+            {
+                settings.ShowDpiHzTooltip = tDpi.Checked;
+                NotifyChanged();
+            };
+            AddSettingRowCard(y, L10n.T("dpihz_title"), L10n.T("dpihz_sub"), tDpi, 62);
+            y += 70;
+
+            AddSpacer(y);
+        }
+
+        void BuildNotificationsTab()
+        {
+            AddSectionHeader(L10n.T("nav_notifications"), L10n.T("not_sub"));
+            int y = 80;
+
+            var tEn = new FluentToggle { Checked = settings.NotifyEnabled };
+            AddSettingRowCard(y, L10n.T("not_en_title"), L10n.T("not_en_sub"), tEn, 62);
+            y += 70;
+
+            var t20 = new FluentToggle { Checked = settings.Notify20, Enabled = settings.NotifyEnabled };
+            var t10 = new FluentToggle { Checked = settings.Notify10, Enabled = settings.NotifyEnabled };
+            var t5 = new FluentToggle { Checked = settings.Notify5, Enabled = settings.NotifyEnabled };
+            var tSnd = new FluentToggle { Checked = settings.NotifySound, Enabled = settings.NotifyEnabled };
+
+            tEn.CheckedChanged += delegate
+            {
+                settings.NotifyEnabled = tEn.Checked;
+                t20.Enabled = t10.Enabled = t5.Enabled = tSnd.Enabled = tEn.Checked;
+                t20.Invalidate(); t10.Invalidate(); t5.Invalidate(); tSnd.Invalidate();
+                NotifyChanged();
+            };
+
+            // Karta progow ostrzegawczych
+            var thrCard = new FluentCard();
+            thrCard.SetBounds(CardX, y, CardW, 148);
+            thrCard.Controls.Add(new Label
+            {
+                Text = L10n.T("thr_title"),
+                Font = new Font("Segoe UI Semibold", 9.6f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 12),
+                Size = new Size(300, 20)
+            });
+
+            Action<string, FluentToggle, int, Action<bool>> addThr = delegate (string lbl, FluentToggle tog, int ry, Action<bool> setter)
+            {
+                thrCard.Controls.Add(new Label
+                {
+                    Text = lbl,
+                    Font = new Font("Segoe UI", 9.0f),
+                    ForeColor = Color.FromArgb(220, 220, 220),
+                    BackColor = FluentColors.CardBg,
+                    Location = new Point(16, ry + 3),
+                    Size = new Size(320, 20)
+                });
+                tog.Location = new Point(CardW - tog.Width - 16, ry);
+                tog.CheckedChanged += delegate { setter(tog.Checked); NotifyChanged(); };
+                thrCard.Controls.Add(tog);
+            };
+
+            addThr(L10n.T("thr_20"), t20, 42, delegate (bool v) { settings.Notify20 = v; });
+            addThr(L10n.T("thr_10"), t10, 76, delegate (bool v) { settings.Notify10 = v; });
+            addThr(L10n.T("thr_5"), t5, 110, delegate (bool v) { settings.Notify5 = v; });
+
+            contentPanel.Controls.Add(thrCard);
+            y += 156;
+
+            tSnd.CheckedChanged += delegate { settings.NotifySound = tSnd.Checked; NotifyChanged(); };
+            AddSettingRowCard(y, L10n.T("snd_title"), L10n.T("snd_sub"), tSnd, 62);
+            y += 70;
+
+            var btnTest = new FluentButton { Text = L10n.T("btn_send_test"), Size = new Size(116, 30) };
+            btnTest.Click += delegate { if (onTestNotification != null) onTestNotification(); };
+            AddSettingRowCard(y, L10n.T("test_title"), L10n.T("test_sub"), btnTest, 62);
+            y += 70;
+
+            AddSpacer(y);
+        }
+
+        void BuildAboutTab()
+        {
+            AddSectionHeader(L10n.T("nav_about"), L10n.T("about_sub"));
+            int y = 80;
+
+            var hero = new FluentCard();
+            hero.SetBounds(CardX, y, CardW, 108);
+
+            var pic = new PictureBox { Location = new Point(18, 22), Size = new Size(64, 64), BackColor = FluentColors.CardBg };
+            pic.Image = GlyphRenderer.RenderRingBitmap(64, 64, 56, DeviceKind.Keyboard, 94, false, false, IconStyle.RingDevice, false, false, false);
+            hero.Controls.Add(pic);
+
+            hero.Controls.Add(new Label
+            {
+                Text = "Taskbar Battery Monitor",
+                Font = new Font("Segoe UI Semibold", 13f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(96, 18),
+                Size = new Size(250, 26)
+            });
+            hero.Controls.Add(new Label
+            {
+                Text = L10n.F("about_meta", AppSettings.AppVersion),
+                Font = new Font("Segoe UI", 8.8f),
+                ForeColor = FluentColors.Muted,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(96, 46),
+                Size = new Size(340, 20)
+            });
+            hero.Controls.Add(new Label
+            {
+                Text = L10n.T("about_tag"),
+                Font = new Font("Segoe UI", 8.3f),
+                ForeColor = FluentColors.Subtle,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(96, 68),
+                Size = new Size(386, 20)
+            });
+
+            var btnGh = new FluentButton { Text = "GitHub", Accent = true, Size = new Size(92, 30), Location = new Point(CardW - 108, 20) };
+            btnGh.Click += delegate
+            {
+                try { System.Diagnostics.Process.Start(AppSettings.RepoUrl); } catch { }
+            };
+            hero.Controls.Add(btnGh);
+            contentPanel.Controls.Add(hero);
+            y += 118;
+
+            var protoCard = new FluentCard();
+            protoCard.SetBounds(CardX, y, CardW, 178);
+            protoCard.Controls.Add(new Label
+            {
+                Text = L10n.T("proto_title"),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 9.6f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 12),
+                Size = new Size(CardW - 32, 22)
+            });
+
+            string[] lines =
+            {
+                L10n.T("proto_1"),
+                L10n.T("proto_2"),
+                L10n.T("proto_3"),
+                L10n.T("proto_4"),
+                L10n.T("proto_5")
+            };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                protoCard.Controls.Add(new Label
+                {
+                    Text = lines[i],
+                    UseMnemonic = false,
+                    Font = new Font("Segoe UI", 8.6f),
+                    ForeColor = Color.FromArgb(215, 215, 215),
+                    BackColor = FluentColors.CardBg,
+                    Location = new Point(18, 42 + i * 25),
+                    Size = new Size(CardW - 36, 22)
+                });
+            }
+            contentPanel.Controls.Add(protoCard);
+            y += 188;
+
+            var privCard = new FluentCard();
+            privCard.SetBounds(CardX, y, CardW, 82);
+            privCard.Controls.Add(new Label
+            {
+                Text = L10n.T("priv_title"),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 9.6f),
+                ForeColor = FluentColors.Text,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 12),
+                Size = new Size(CardW - 32, 20)
+            });
+            privCard.Controls.Add(new Label
+            {
+                Text = L10n.T("priv_body"),
+                Font = new Font("Segoe UI", 8.4f),
+                ForeColor = FluentColors.Muted,
+                BackColor = FluentColors.CardBg,
+                Location = new Point(16, 35),
+                Size = new Size(CardW - 32, 36)
+            });
+            contentPanel.Controls.Add(privCard);
+            AddSpacer(y + 82);
+        }
+    }
+
     internal sealed class TrayApp : ApplicationContext
     {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunName = "TaskbarBatteryMonitor";
-        const string AppKey = @"Software\TaskbarBatteryMonitor";
-        const int PollMs = 10000;
-
+        readonly AppSettings settings = new AppSettings();
         readonly NotifyIcon tray = new NotifyIcon();
-        readonly ContextMenuStrip menu = new ContextMenuStrip();
+        readonly DarkContextMenuStrip menu = new DarkContextMenuStrip();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer burstTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer hoverTimer = new System.Windows.Forms.Timer();
@@ -2764,10 +5442,13 @@ namespace TaskbarBatteryMonitor
         readonly List<TaskbarRingWindow> ringWindows = new List<TaskbarRingWindow>();
         readonly SynchronizationContext ui;
 
+        readonly Bitmap icoSettings;
+        readonly Bitmap icoRefresh;
+        readonly Bitmap icoMonitor;
+        readonly Bitmap icoExit;
+
+        SettingsForm settingsForm;
         Icon currentTrayIcon;
-        IconStyle style;
-        string selectedMonitor;
-        bool showTrayIcon;
         TaskbarRingWindow hoveredWin;
         DateTime lastHoverRefresh = DateTime.MinValue;
         string lastLayoutSignature = "";
@@ -2782,16 +5463,21 @@ namespace TaskbarBatteryMonitor
         public TrayApp()
         {
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
-            style = LoadStyle();
-            selectedMonitor = LoadSelectedMonitor();
-            showTrayIcon = LoadShowTray();
+            settings.Load();
+            L10n.SetLanguage(settings.Language);
+
+            Color menuIcoCol = Color.FromArgb(230, 230, 230);
+            icoSettings = FluentIcons.RenderMenuIcon(FluentIcons.DrawGear, menuIcoCol);
+            icoRefresh = FluentIcons.RenderMenuIcon(FluentIcons.DrawRefresh, menuIcoCol);
+            icoMonitor = FluentIcons.RenderMenuIcon(FluentIcons.DrawMonitor, menuIcoCol);
+            icoExit = FluentIcons.RenderMenuIcon(FluentIcons.DrawExit, menuIcoCol);
 
             menu.Opening += delegate { BuildContextMenu(); };
 
             tray.ContextMenuStrip = menu;
-            tray.Text = "Baterie urządzeń: sprawdzam...";
+            tray.Text = L10n.T("tray_checking");
             UpdateTrayIconBitmap();
-            tray.Visible = showTrayIcon;
+            tray.Visible = settings.ShowTrayIcon;
             tray.MouseClick += delegate (object s, MouseEventArgs e)
             {
                 if (e.Button == MouseButtons.Left)
@@ -2806,6 +5492,7 @@ namespace TaskbarBatteryMonitor
             popup.DeviceChanged += delegate { ScheduleReconnectBurst(); };
             popup.TaskbarRecreated += delegate { ui.Post(delegate { RebuildTaskbarWindows(); }, null); };
             popup.RefreshRequested += delegate { Refresh(); };
+            popup.SettingsRequested += delegate { OpenSettings(0); };
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
@@ -2823,7 +5510,7 @@ namespace TaskbarBatteryMonitor
 
             burstTimer.Tick += OnBurstTick;
 
-            timer.Interval = PollMs;
+            timer.Interval = settings.PollIntervalSec * 1000;
             timer.Tick += delegate
             {
                 EnsureTaskbarWindowsAlive();
@@ -2831,6 +5518,74 @@ namespace TaskbarBatteryMonitor
             };
             timer.Start();
             Refresh();
+        }
+
+        void OpenSettings(int tabIndex)
+        {
+            hoverTip.HideTip();
+            if (popup.Visible) popup.Hide();
+
+            if (settingsForm != null && !settingsForm.IsDisposed)
+            {
+                settingsForm.SelectTab(tabIndex);
+                if (settingsForm.WindowState == FormWindowState.Minimized)
+                    settingsForm.WindowState = FormWindowState.Normal;
+                settingsForm.BringToFront();
+                settingsForm.Activate();
+                return;
+            }
+
+            settingsForm = new SettingsForm(
+                settings,
+                devices,
+                OnSettingsChangedFromWindow,
+                Refresh,
+                ResetOffsets,
+                ClearBatteryHistory,
+                ShowTestNotification,
+                SetDeviceEnabledFromWindow);
+            settingsForm.SelectTab(tabIndex);
+            settingsForm.FormClosed += delegate { settingsForm = null; };
+            settingsForm.Show();
+            settingsForm.Activate();
+        }
+
+        void OnSettingsChangedFromWindow()
+        {
+            L10n.SetLanguage(settings.Language);
+            timer.Interval = Math.Max(5000, settings.PollIntervalSec * 1000);
+            tray.Visible = settings.ShowTrayIcon || ringWindows.Count == 0;
+            UpdateAllTipTexts();
+            if (popup.Visible) popup.UpdateRows(devices);
+            if (ComputeLayoutSignature() != lastLayoutSignature)
+                RebuildTaskbarWindows();
+            else
+                RedrawAllIcons();
+        }
+
+        void SetDeviceEnabledFromWindow(DeviceState dev, bool enabled)
+        {
+            if (dev == null || dev.Enabled == enabled) return;
+            if (!enabled)
+            {
+                int visibleCount = 0;
+                foreach (var d in devices) if (d.Active && d.Enabled) visibleCount++;
+                if (visibleCount <= 1 && !settings.ShowTrayIcon) return;
+            }
+            dev.Enabled = enabled;
+            AppSettings.SaveDeviceEnabled(dev.Key, dev.Enabled);
+            RebuildTaskbarWindows();
+        }
+
+        void ClearBatteryHistory()
+        {
+            BatteryHistory.ClearAll();
+            if (popup.Visible) popup.UpdateRows(devices);
+        }
+
+        void ShowTestNotification()
+        {
+            ShowLowBatteryWarning("Taskbar Battery Monitor (test)", 15, true);
         }
 
         void BuildContextMenu()
@@ -2841,103 +5596,64 @@ namespace TaskbarBatteryMonitor
             foreach (var d in devices)
             {
                 if (!d.Active) continue;
-                menu.Items.Add(new ToolStripMenuItem(d.TipText.Replace("\n", " | ")) { Enabled = false });
+                int pct; bool chg, slp;
+                d.GetDisplayState(out pct, out chg, out slp);
+                string status = pct >= 0 ? (pct + "%" + (chg ? L10n.T("menu_chg") : slp ? L10n.T("menu_slp") : "")) : L10n.T("menu_noresp");
+                var hdr = new ToolStripMenuItem(d.Name + "  •  " + status) { Enabled = false };
+                menu.Items.Add(hdr);
                 activeShown++;
             }
             if (activeShown == 0)
-                menu.Items.Add(new ToolStripMenuItem("Brak wykrytych urządzeń") { Enabled = false });
+                menu.Items.Add(new ToolStripMenuItem(L10n.T("no_devices")) { Enabled = false });
 
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Odśwież teraz", null, delegate { Refresh(); });
 
-            var monitorMenu = new ToolStripMenuItem("Monitor (pasek zadań)");
+            var settingsItem = new ToolStripMenuItem(L10n.T("menu_settings"), icoSettings, delegate { OpenSettings(0); });
+            settingsItem.Font = new Font("Segoe UI Semibold", 9.3f);
+            menu.Items.Add(settingsItem);
+
+            menu.Items.Add(new ToolStripMenuItem(L10n.T("menu_refresh"), icoRefresh, delegate { Refresh(); }));
+
+            var monitorMenu = new ToolStripMenuItem(L10n.T("menu_monitor"), icoMonitor);
+            DarkContextMenuStrip.StyleSubMenu(monitorMenu.DropDown);
             var screens = Screen.AllScreens;
             for (int i = 0; i < screens.Length; i++)
             {
                 var scr = screens[i];
                 string dev = scr.DeviceName;
                 var item = new ToolStripMenuItem(TaskbarHelper.DescribeScreen(scr, i + 1), null, delegate { SelectMonitor(dev); });
-                item.Checked = string.Equals(selectedMonitor, dev, StringComparison.OrdinalIgnoreCase);
+                item.Checked = string.Equals(settings.SelectedMonitor, dev, StringComparison.OrdinalIgnoreCase);
                 monitorMenu.DropDownItems.Add(item);
             }
             monitorMenu.DropDownItems.Add(new ToolStripSeparator());
-            var allItem = new ToolStripMenuItem("Wszystkie monitory", null, delegate { SelectMonitor("ALL"); });
-            allItem.Checked = string.Equals(selectedMonitor, "ALL", StringComparison.OrdinalIgnoreCase);
+            var allItem = new ToolStripMenuItem(L10n.T("all_monitors"), null, delegate { SelectMonitor("ALL"); });
+            allItem.Checked = string.Equals(settings.SelectedMonitor, "ALL", StringComparison.OrdinalIgnoreCase);
             monitorMenu.DropDownItems.Add(allItem);
             monitorMenu.DropDownItems.Add(new ToolStripSeparator());
-            monitorMenu.DropDownItems.Add("Resetuj pozycje na pasku", null, delegate { ResetOffsets(); });
-            monitorMenu.DropDownItems.Add(new ToolStripMenuItem("Wskazówka: przeciągnij ikonę myszką wzdłuż paska") { Enabled = false });
+            monitorMenu.DropDownItems.Add(L10n.T("menu_reset"), null, delegate { ResetOffsets(); });
             menu.Items.Add(monitorMenu);
 
-            var devMenu = new ToolStripMenuItem("Urządzenia na pasku");
-            foreach (var d in devices)
-            {
-                if (!d.Active) continue;
-                var dev = d;
-                var item = new ToolStripMenuItem(dev.Name, null, delegate { ToggleDevice(dev); });
-                item.Checked = dev.Enabled;
-                devMenu.DropDownItems.Add(item);
-            }
-            if (devMenu.DropDownItems.Count == 0)
-                devMenu.DropDownItems.Add(new ToolStripMenuItem("(brak)") { Enabled = false });
-            menu.Items.Add(devMenu);
-
             menu.Items.Add(new ToolStripSeparator());
-            var stDev = new ToolStripMenuItem("Ikona: pierścień + symbol urządzenia", null, delegate { SetStyle(IconStyle.RingDevice); });
-            stDev.Checked = style == IconStyle.RingDevice;
-            var stPct = new ToolStripMenuItem("Ikona: pierścień + procent", null, delegate { SetStyle(IconStyle.RingPercent); });
-            stPct.Checked = style == IconStyle.RingPercent;
-            menu.Items.Add(stDev);
-            menu.Items.Add(stPct);
-
-            var trItem = new ToolStripMenuItem("Pokaż też ikonę w zasobniku (tray)", null, delegate { ToggleShowTray(); });
-            trItem.Checked = showTrayIcon;
-            menu.Items.Add(trItem);
-
-            menu.Items.Add(new ToolStripSeparator());
-            var autoItem = new ToolStripMenuItem("Uruchamiaj razem z Windows", null, delegate { ToggleAutostart(); });
-            autoItem.Checked = IsAutostart();
-            menu.Items.Add(autoItem);
-
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Zamknij", null, delegate { ExitThread(); });
-        }
-
-        void ToggleDevice(DeviceState dev)
-        {
-            int visibleCount = 0;
-            foreach (var d in devices) if (d.Active && d.Enabled) visibleCount++;
-            if (dev.Enabled && visibleCount <= 1 && !showTrayIcon) return;
-
-            dev.Enabled = !dev.Enabled;
-            SaveDeviceEnabled(dev.Key, dev.Enabled);
-            RebuildTaskbarWindows();
+            menu.Items.Add(new ToolStripMenuItem(L10n.T("menu_exit"), icoExit, delegate { ExitThread(); }));
         }
 
         void SelectMonitor(string dev)
         {
-            selectedMonitor = dev;
-            SaveSelectedMonitor(dev);
+            settings.SelectedMonitor = dev;
+            settings.Save();
             RebuildTaskbarWindows();
         }
 
         void ResetOffsets()
         {
-            try
-            {
-                using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
-                    foreach (var name in k.GetValueNames())
-                        if (name.StartsWith("Offset_", StringComparison.OrdinalIgnoreCase))
-                            k.DeleteValue(name, false);
-            }
-            catch { }
+            AppSettings.ClearOffsets();
             RebuildTaskbarWindows();
         }
 
         string ComputeLayoutSignature()
         {
             var sb = new StringBuilder();
-            sb.Append(selectedMonitor).Append('|');
+            sb.Append(settings.SelectedMonitor).Append('|');
             foreach (var d in devices)
                 if (d.Active && d.Enabled)
                     sb.Append(d.Key).Append(':').Append((int)d.Kind).Append(',');
@@ -2960,14 +5676,14 @@ namespace TaskbarBatteryMonitor
             }
 
             var chosen = new List<TaskbarHelper.TaskbarTarget>();
-            if (string.Equals(selectedMonitor, "ALL", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(settings.SelectedMonitor, "ALL", StringComparison.OrdinalIgnoreCase))
             {
                 chosen.AddRange(targets);
             }
             else
             {
                 foreach (var t in targets)
-                    if (string.Equals(t.Screen.DeviceName, selectedMonitor, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(t.Screen.DeviceName, settings.SelectedMonitor, StringComparison.OrdinalIgnoreCase))
                         chosen.Add(t);
                 if (chosen.Count == 0)
                 {
@@ -2985,13 +5701,13 @@ namespace TaskbarBatteryMonitor
                     try
                     {
                         int defaultOff = t.DefaultRightOffset + slot * 38;
-                        int off = LoadOffset(d.Key, t.Screen.DeviceName, defaultOff);
+                        int off = AppSettings.LoadOffset(d.Key, t.Screen.DeviceName, defaultOff);
                         var win = new TaskbarRingWindow(d.Key, d.Kind, t, off);
                         win.LeftClicked += OnRingLeftClick;
                         win.RightClicked += OnRingRightClick;
                         win.HoverChanged += OnRingHoverChanged;
                         string kCopy = d.Key;
-                        win.OffsetCommitted += delegate (TaskbarRingWindow w, int newOff) { SaveOffset(kCopy, w.MonitorName, newOff); };
+                        win.OffsetCommitted += delegate (TaskbarRingWindow w, int newOff) { AppSettings.SaveOffset(kCopy, w.MonitorName, newOff); };
                         ringWindows.Add(win);
                         slot++;
                     }
@@ -2999,7 +5715,7 @@ namespace TaskbarBatteryMonitor
                 }
             }
 
-            tray.Visible = showTrayIcon || ringWindows.Count == 0;
+            tray.Visible = settings.ShowTrayIcon || ringWindows.Count == 0;
             RedrawAllIcons();
         }
 
@@ -3024,8 +5740,8 @@ namespace TaskbarBatteryMonitor
         void OnRingLeftClick(TaskbarRingWindow win)
         {
             hoverTip.HideTip();
-            // Klikniecie konkretnej ikony (np. myszki) od razu otwiera jej szczegoly (z przyciskiem "<- Wszystkie")
-            popup.ShowAbove(win.GetScreenRect(), devices, win.DeviceKey);
+            string focusKey = settings.ClickOpensDetail ? win.DeviceKey : null;
+            popup.ShowAbove(win.GetScreenRect(), devices, focusKey);
             Refresh();
         }
 
@@ -3105,6 +5821,26 @@ namespace TaskbarBatteryMonitor
             });
         }
 
+        void UpdateAllTipTexts()
+        {
+            foreach (var d in devices)
+            {
+                if (d.HasLiveData && d.LastGood != null)
+                {
+                    var r = d.LastGood;
+                    string baseTip = L10n.F("tip_live", d.Name, r.Percent, r.Charging ? L10n.T("tip_chg") : "", r.Mode);
+                    string extra = settings.ShowDpiHzTooltip ? FormatDpiHz(r) : "";
+                    d.TipText = string.IsNullOrEmpty(extra) ? baseTip : (baseTip + "\n" + extra);
+                }
+                else if (d.IsSleeping && d.LastGood != null)
+                {
+                    string baseTip = L10n.F("tip_slp", d.Name, d.LastGood.Percent, d.LastGoodAt);
+                    string extra = settings.ShowDpiHzTooltip ? FormatDpiHz(d.LastGood) : "";
+                    d.TipText = string.IsNullOrEmpty(extra) ? baseTip : (baseTip + "\n" + extra);
+                }
+            }
+        }
+
         void ApplyScan(List<DiscoveredReading> scanned)
         {
             var seenNow = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -3116,7 +5852,7 @@ namespace TaskbarBatteryMonitor
                 if (!deviceMap.TryGetValue(r.Key, out d))
                 {
                     d = new DeviceState(r.Key, r.Name, r.Kind);
-                    d.Enabled = LoadDeviceEnabled(r.Key, true);
+                    d.Enabled = AppSettings.LoadDeviceEnabled(r.Key, true);
                     deviceMap[r.Key] = d;
                     devices.Add(d);
                 }
@@ -3133,14 +5869,14 @@ namespace TaskbarBatteryMonitor
                     if (d.LastGood != null && (DateTime.Now - d.LastGoodAt).TotalMinutes < 60)
                     {
                         d.IsSleeping = true;
-                        string baseTip = string.Format("{0}: {1}% (uśpione, ost. {2:HH:mm})", d.Name, d.LastGood.Percent, d.LastGoodAt);
-                        string extra = FormatDpiHz(d.LastGood);
+                        string baseTip = L10n.F("tip_slp", d.Name, d.LastGood.Percent, d.LastGoodAt);
+                        string extra = settings.ShowDpiHzTooltip ? FormatDpiHz(d.LastGood) : "";
                         d.TipText = string.IsNullOrEmpty(extra) ? baseTip : (baseTip + "\n" + extra);
                     }
                     else
                     {
                         d.IsSleeping = false;
-                        d.TipText = d.Name + ": wyłączone / brak odpowiedzi";
+                        d.TipText = L10n.F("tip_off", d.Name);
                     }
                 }
                 else
@@ -3150,21 +5886,21 @@ namespace TaskbarBatteryMonitor
                     d.HasLiveData = true;
                     d.IsSleeping = false;
                     BatteryHistory.Record(d.Key, r.Percent, r.Charging);
-                    string baseTip = string.Format("{0}: {1}%{2} ({3})", d.Name, r.Percent, r.Charging ? " - ładowanie" : "", r.Mode);
-                    string extra = FormatDpiHz(r);
+                    string baseTip = L10n.F("tip_live", d.Name, r.Percent, r.Charging ? L10n.T("tip_chg") : "", r.Mode);
+                    string extra = settings.ShowDpiHzTooltip ? FormatDpiHz(r) : "";
                     d.TipText = string.IsNullOrEmpty(extra) ? baseTip : (baseTip + "\n" + extra);
 
-                    if (d.Enabled)
+                    if (d.Enabled && settings.NotifyEnabled)
                     {
                         if (r.Charging || r.Percent > d.LastWarned + 5) d.LastWarned = 101;
                         else if (!r.Charging)
                         {
-                            int[] levels = { 20, 10, 5 };
+                            int[] levels = settings.GetActiveThresholds();
                             foreach (int lvl in levels)
                             {
                                 if (r.Percent <= lvl && d.LastWarned > lvl)
                                 {
-                                    ShowLowBatteryWarning(d.Name, r.Percent);
+                                    ShowLowBatteryWarning(d.Name, r.Percent, false);
                                     d.LastWarned = lvl;
                                     break;
                                 }
@@ -3174,18 +5910,16 @@ namespace TaskbarBatteryMonitor
                 }
             }
 
-            // Urzadzenia nieobecne w tym skanie (np. uspiona myszka Logitech albo odlaczone BT)
             foreach (var d in devices)
             {
                 if (seenNow.Contains(d.Key)) continue;
                 d.HasLiveData = false;
                 if (d.LastGood != null && d.LastGood.Mode != "Bluetooth" && (DateTime.Now - d.LastGoodAt).TotalMinutes < 30)
                 {
-                    // Krotka pamiec na uspione urzadzenie 2.4G
                     d.IsSleeping = true;
                     d.Active = true;
-                    string baseTip = string.Format("{0}: {1}% (uśpione, ost. {2:HH:mm})", d.Name, d.LastGood.Percent, d.LastGoodAt);
-                    string extra = FormatDpiHz(d.LastGood);
+                    string baseTip = L10n.F("tip_slp", d.Name, d.LastGood.Percent, d.LastGoodAt);
+                    string extra = settings.ShowDpiHzTooltip ? FormatDpiHz(d.LastGood) : "";
                     d.TipText = string.IsNullOrEmpty(extra) ? baseTip : (baseTip + "\n" + extra);
                 }
                 else
@@ -3214,10 +5948,12 @@ namespace TaskbarBatteryMonitor
                 d.GetDisplayState(out pct, out chg, out slp);
                 tipParts.Add(string.Format("{0}: {1}", d.Name.Split(' ')[0], pct >= 0 ? (pct + "%" + (chg ? "+" : "")) : "--"));
             }
-            string combined = tipParts.Count > 0 ? string.Join(" | ", tipParts.ToArray()) : "Brak wykrytych urządzeń";
+            string combined = tipParts.Count > 0 ? string.Join(" | ", tipParts.ToArray()) : L10n.T("no_devices");
             tray.Text = combined.Length > 63 ? combined.Substring(0, 63) : combined;
 
             if (popup.Visible) popup.UpdateRows(devices);
+            if (settingsForm != null && !settingsForm.IsDisposed && settingsForm.Visible)
+                settingsForm.RefreshDevices(devices);
             if (hoverTip.Visible && hoveredWin != null)
             {
                 DeviceState st;
@@ -3234,12 +5970,17 @@ namespace TaskbarBatteryMonitor
             return r.PollingHz + " Hz";
         }
 
-        void ShowLowBatteryWarning(string devName, int pct)
+        void ShowLowBatteryWarning(string devName, int pct, bool isTest)
         {
+            if (settings.NotifySound)
+            {
+                try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
+            }
             bool wasVisible = tray.Visible;
             if (!wasVisible) tray.Visible = true;
-            tray.ShowBalloonTip(5000, devName + " - niski poziom baterii",
-                string.Format("Zostało {0}%. Podłącz ładowanie.", pct), ToolTipIcon.Warning);
+            tray.ShowBalloonTip(5000, L10n.F("warn_title", devName),
+                isTest ? L10n.T("warn_test") : L10n.F("warn_body", pct),
+                ToolTipIcon.Warning);
             if (!wasVisible)
             {
                 var hideTimer = new System.Windows.Forms.Timer { Interval = 6000 };
@@ -3247,7 +5988,7 @@ namespace TaskbarBatteryMonitor
                 {
                     hideTimer.Stop();
                     hideTimer.Dispose();
-                    if (!showTrayIcon && ringWindows.Count > 0) tray.Visible = false;
+                    if (!settings.ShowTrayIcon && ringWindows.Count > 0) tray.Visible = false;
                 };
                 hideTimer.Start();
             }
@@ -3262,7 +6003,7 @@ namespace TaskbarBatteryMonitor
                 if (!deviceMap.TryGetValue(w.DeviceKey, out d)) continue;
                 int pct; bool chg, slp;
                 d.GetDisplayState(out pct, out chg, out slp);
-                w.Render(pct, chg, slp, style, light);
+                w.Render(pct, chg, slp, settings.Style, light, settings.RingDiameter);
             }
             UpdateTrayIconBitmap();
         }
@@ -3276,7 +6017,7 @@ namespace TaskbarBatteryMonitor
             if (first != null) { first.GetDisplayState(out pct, out chg, out slp); kind = first.Kind; }
 
             int sz = Math.Max(32, SystemInformation.SmallIconSize.Width * 2);
-            using (var bmp = GlyphRenderer.RenderRingBitmap(sz, sz, sz - 2, kind, pct, chg, slp, style, IsLightTaskbar(), false, false))
+            using (var bmp = GlyphRenderer.RenderRingBitmap(sz, sz, sz - 2, kind, pct, chg, slp, settings.Style, IsLightTaskbar(), false, false))
             {
                 IntPtr h = bmp.GetHicon();
                 using (var tmp = Icon.FromHandle(h))
@@ -3291,119 +6032,6 @@ namespace TaskbarBatteryMonitor
             }
         }
 
-        void SetStyle(IconStyle newStyle)
-        {
-            style = newStyle;
-            SaveStyle(newStyle);
-            RedrawAllIcons();
-        }
-
-        void ToggleShowTray()
-        {
-            showTrayIcon = !showTrayIcon;
-            SaveShowTray(showTrayIcon);
-            tray.Visible = showTrayIcon || ringWindows.Count == 0;
-        }
-
-        static string SafeKey(string s)
-        {
-            return (s ?? "").Replace("\\", "_").Replace(".", "_").Replace(":", "_").Replace(" ", "_");
-        }
-
-        static IconStyle LoadStyle()
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
-                    if (k != null && k.GetValue("IconStyle") is int && (int)k.GetValue("IconStyle") == 1)
-                        return IconStyle.RingPercent;
-            }
-            catch { }
-            return IconStyle.RingDevice;
-        }
-
-        static void SaveStyle(IconStyle st)
-        {
-            try { using (var k = Registry.CurrentUser.CreateSubKey(AppKey)) k.SetValue("IconStyle", (int)st, RegistryValueKind.DWord); } catch { }
-        }
-
-        static string LoadSelectedMonitor()
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
-                {
-                    var v = k != null ? k.GetValue("Monitor") as string : null;
-                    if (!string.IsNullOrEmpty(v)) return v;
-                }
-            }
-            catch { }
-            return Screen.PrimaryScreen.DeviceName;
-        }
-
-        static void SaveSelectedMonitor(string dev)
-        {
-            try { using (var k = Registry.CurrentUser.CreateSubKey(AppKey)) k.SetValue("Monitor", dev ?? "", RegistryValueKind.String); } catch { }
-        }
-
-        static bool LoadShowTray()
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
-                    if (k != null && k.GetValue("ShowTray") is int)
-                        return (int)k.GetValue("ShowTray") != 0;
-            }
-            catch { }
-            return false;
-        }
-
-        static void SaveShowTray(bool v)
-        {
-            try { using (var k = Registry.CurrentUser.CreateSubKey(AppKey)) k.SetValue("ShowTray", v ? 1 : 0, RegistryValueKind.DWord); } catch { }
-        }
-
-        static bool LoadDeviceEnabled(string devKey, bool fallback)
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
-                    if (k != null && k.GetValue("En_" + SafeKey(devKey)) is int)
-                        return (int)k.GetValue("En_" + SafeKey(devKey)) != 0;
-            }
-            catch { }
-            return fallback;
-        }
-
-        static void SaveDeviceEnabled(string devKey, bool v)
-        {
-            try { using (var k = Registry.CurrentUser.CreateSubKey(AppKey)) k.SetValue("En_" + SafeKey(devKey), v ? 1 : 0, RegistryValueKind.DWord); } catch { }
-        }
-
-        static int LoadOffset(string devKey, string monitorDev, int fallback)
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(AppKey))
-                {
-                    string name = "Offset_" + SafeKey(devKey) + "_" + SafeKey(monitorDev);
-                    if (k != null && k.GetValue(name) is int) return (int)k.GetValue(name);
-                }
-            }
-            catch { }
-            return fallback;
-        }
-
-        static void SaveOffset(string devKey, string monitorDev, int off)
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
-                    k.SetValue("Offset_" + SafeKey(devKey) + "_" + SafeKey(monitorDev), off, RegistryValueKind.DWord);
-            }
-            catch { }
-        }
-
         static bool IsLightTaskbar()
         {
             try
@@ -3416,21 +6044,6 @@ namespace TaskbarBatteryMonitor
             return false;
         }
 
-        static bool IsAutostart()
-        {
-            using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
-                return k != null && k.GetValue(RunName) != null;
-        }
-
-        void ToggleAutostart()
-        {
-            using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                if (IsAutostart()) k.DeleteValue(RunName, false);
-                else k.SetValue(RunName, "\"" + Application.ExecutablePath + "\"");
-            }
-        }
-
         protected override void ExitThreadCore()
         {
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
@@ -3438,6 +6051,7 @@ namespace TaskbarBatteryMonitor
             timer.Stop();
             burstTimer.Stop();
             hoverTimer.Stop();
+            if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
             hoverTip.Dispose();
             foreach (var w in ringWindows) w.Dispose();
             ringWindows.Clear();
@@ -3445,6 +6059,10 @@ namespace TaskbarBatteryMonitor
             tray.Visible = false;
             tray.Dispose();
             if (currentTrayIcon != null) currentTrayIcon.Dispose();
+            if (icoSettings != null) icoSettings.Dispose();
+            if (icoRefresh != null) icoRefresh.Dispose();
+            if (icoMonitor != null) icoMonitor.Dispose();
+            if (icoExit != null) icoExit.Dispose();
             base.ExitThreadCore();
         }
     }

@@ -6,9 +6,18 @@ Built primarily to show the **exact battery percentage of the KRUX Drox mechanic
 
 > **Wersja polska poniżej / Polish description below** 👇
 
+### Popup (Device List & Battery Details)
 ![Popup Preview](docs/popup_preview.png)
 
-![Taskbar Ring Icons](docs/icons_preview.png)
+### Settings Window — 6 Battery Icon Styles & Language Selector
+![Settings Appearance Preview](docs/settings_preview.png)
+
+![Settings General & Language Preview](docs/settings_general_preview.png)
+
+### All 6 Battery Icon Styles & Dark Context Menu
+![Taskbar Battery Icon Styles](docs/icons_preview.png)
+
+![Dark Context Menu](docs/menu_preview.png)
 
 ---
 
@@ -16,7 +25,9 @@ Built primarily to show the **exact battery percentage of the KRUX Drox mechanic
 
 - **Native taskbar ring icons** embedded directly in the Windows 11 / 10 taskbar — automatically hidden during fullscreen games and videos.
 - **Multi-monitor support** — choose which monitor's taskbar displays the icons (Monitor 1, Monitor 2, Monitor 3, or All monitors) and drag each icon horizontally to place it anywhere along the taskbar.
-- **Two icon styles** (switchable via right-click menu): *Ring + Device symbol* or *Ring + Percentage*.
+- **6 battery icon styles & 3 sizes** (with live taskbar preview in Settings): *Ring + Device symbol*, *Ring + %*, *Device + Bar*, *Percent + Bar*, *Horizontal Battery*, and *260° Gauge Arc + Device*, in Small / Normal / Large sizes.
+- **Full Windows 11 Fluent Dark Settings window & dark monochrome context menu** — right-click any taskbar icon and choose **Settings...** to configure *General* (language, autostart, polling interval, monitor selection), *Devices* (per-device visibility toggles, clear history), *Appearance* (6 icon styles, 3 sizes, DPI/Hz hover toggle, live preview), *Notifications* (custom 20%/10%/5% thresholds, optional alert sound, test notification), and *About*.
+- **Multi-language UI (13 languages + Auto)** — automatically matches your Windows display language, or choose manually in *Settings → General*: **English, Polski, Deutsch, Español, Français, Português, Italiano, Türkçe, Українська, Русский, 简体中文, 日本語, 한국어**.
 - **Windows 11 Fluent Dark popup** — click any taskbar icon to open detailed battery stats for that device:
   - Estimated remaining runtime (learns your real drain rate in `%/hour` over time and stores local history in `%LOCALAPPDATA%\TaskbarBatteryMonitor\history.csv`),
   - Battery history graph,
@@ -75,7 +86,7 @@ TaskbarBatteryMonitor.exe --test
 ## Usage
 
 - **Left-click** any taskbar icon → opens the detailed battery card (remaining time, drain rate, DPI/Hz, battery history chart). Click **`← Wszystkie`** for the full device list.
-- **Right-click** any taskbar icon → select monitor, toggle devices, change icon style, reset icon positions, enable/disable **Start with Windows**, or exit.
+- **Right-click** any taskbar icon → opens the dark monochrome menu to launch **Settings...** (full Windows 11 Fluent Settings window), refresh immediately, switch taskbar monitors, or exit.
 - **Drag** any icon left or right along the taskbar (with left mouse button) to customize its exact position per monitor.
 
 ---
@@ -88,6 +99,8 @@ Lekka aplikacja na pasek zadań Windows 11 / 10 pokazująca dokładny procent ba
 - **Dokładny procent baterii KRUX Drox** na pasku zadań (zamiast 3-stopniowej ikonki na ekranie klawiatury) z automatycznym przełączaniem między kablem USB a trybem 2.4 GHz.
 - **Wybór dowolnego monitora** (prawy przycisk myszy → *Monitor (pasek zadań)*) oraz możliwość przeciągania ikon myszką wzdłuż paska zadań.
 - **Nowoczesne okno w stylu Windows 11 (tryb ciemny)** — kliknięcie ikony pokazuje szacowany czas pracy baterii, tempo zużycia (`%/godz.`), wykres historii baterii oraz parametry myszki (DPI, Hz, napięcie).
+- **Ciemne menu kontekstowe i pełne okno Ustawień** — kliknięcie prawym przyciskiem otwiera minimalistyczne czarno-białe menu z dostępem do okna ustawień (*Ogólne*, *Urządzenia*, *Wygląd* z wyborem 6 stylów i 3 rozmiarów ikon, *Powiadomienia*, *O aplikacji*).
+- **Wybór języka (13 języków + Auto)** — aplikacja automatycznie wykrywa język Windows lub pozwala ręcznie przełączyć interfejs (*Polski, English, Deutsch, Español, Français, Português, Italiano, Türkçe, Українська, Русский, 简体中文, 日本語, 한국어*).
 - **Własna kompilacja w 2 sekundy:** wystarczy uruchomić `build.bat` (nie wymaga instalowania Visual Studio ani żadnych bibliotek).
 - **Pełna prywatność:** aplikacja nie łączy się z internetem i nie wysyła żadnych danych.
 

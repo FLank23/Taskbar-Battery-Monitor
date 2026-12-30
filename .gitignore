@@ -1,0 +1,15 @@
+# Build outputs (publish compiled .exe via GitHub Releases instead of committing binaries)
+*.exe
+*.pdb
+*.dll
+bin/
+obj/
+
+# Local runtime data & IDE files
+history.csv
+*.log
+*.user
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
