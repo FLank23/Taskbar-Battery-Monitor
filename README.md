@@ -9,10 +9,16 @@ Built primarily to show the **exact battery percentage of the KRUX Drox mechanic
 ### Popup (Device List & Battery Details)
 ![Popup Preview](docs/popup_preview.png)
 
-### Settings Window — 6 Battery Icon Styles & Language Selector
+### Settings Window — 6 Battery Icon Styles, Device Auto-Detect & GitHub Updates
 ![Settings Appearance Preview](docs/settings_preview.png)
 
-![Settings General & Language Preview](docs/settings_general_preview.png)
+![Settings General & Updates Preview](docs/settings_general_preview.png)
+
+![Settings Devices & Auto-Detect Preview](docs/settings_devices_preview.png)
+
+![HID Scanner & Passive Listener Preview](docs/hid_scanner_preview.png)
+
+![Settings About & GitHub Releases Updater](docs/settings_about_preview.png)
 
 ### All 6 Battery Icon Styles & Dark Context Menu
 ![Taskbar Battery Icon Styles](docs/icons_preview.png)
@@ -35,7 +41,9 @@ Built primarily to show the **exact battery percentage of the KRUX Drox mechanic
   - Overview list of all connected devices (`← Wszystkie`).
 - **Automatic USB / 2.4 GHz switching** — listens for Windows HID/USB device events (`WM_DEVICECHANGE`) and power resume events.
 - **Low battery notifications** at 20%, 10%, and 5%.
-- **Tiny & private** — single C# file, ~85 KB compiled executable, zero external dependencies, **zero internet access / zero telemetry**.
+- **One-Click Device Detector (Safe Read-Only HID Scanner)** — open *Settings → Devices → Detect device...* to scan unknown 2.4 GHz / USB receivers passively (read-only, zero firmware writes), save detected devices permanently, or copy an anonymous `VID:PID` diagnostic report in one click.
+- **Optional GitHub Auto-Updates** — choose **Manual** (default — 100% offline), **Notify** (alerts when a new GitHub Release is available), or **Auto** (downloads, verifies PE header, installs, and restarts automatically) in *Settings → General*, or click **Check updates** anytime in *Settings → About*.
+- **Tiny & private** — single C# file, ~220 KB compiled executable, zero external dependencies, **zero telemetry** (network is used only if you enable GitHub update checks).
 
 ---
 
@@ -47,6 +55,7 @@ Built primarily to show the **exact battery percentage of the KRUX Drox mechanic
 | **KRUX Drox** (`VID 0x3299`, `PID 0x2731` / `0x2736`) | Keyboard | USB-C & 2.4 GHz | ✅ | ✅ | Auto USB ↔ 2.4G switch |
 | **Logitech G PRO Wireless** (`VID 0x046D`, `PID 0xC539`) | Mouse | LIGHTSPEED 2.4 GHz & USB | ✅ | ✅ | DPI, Polling Rate (Hz), Voltage |
 | **ENDORFY Viro Wireless** (`VID 0x3738`, `PID 0x0072`) | Headset | 2.4 GHz dongle | ✅ | — *(hardware limit)* | Airoha RACE over HID |
+| **HyperX Cloud Wireless** (`VID 0x03F0` / `0x0951`) | Headset | 2.4 GHz dongle | ✅ | ✅ | Verified on real hardware |
 
 ### Supported Protocols (Plug & Play)
 - **KRUX / SPC Gear / compatible `0xFF60` keyboards** (`VID 0x3299`, `0x36B0`, `0x36B1`) — wired USB and 2.4 GHz receivers.
@@ -54,7 +63,9 @@ Built primarily to show the **exact battery percentage of the KRUX Drox mechanic
 - **Airoha RACE 2.4 GHz headsets (`UsagePage 0xFF13`, Reports `0x06`/`0x07`)** — ENDORFY Viro Wireless, HyperX Cloud III Wireless, Audeze Maxwell, Skullcandy PLYR, Alienware AW920H, and compatible Airoha dongles.
 - **HyperX Wireless headsets (`VID 0x03F0` / `0x0951`)** — Cloud III Wireless, Cloud III S Wireless, Cloud Alpha Wireless, Cloud II Wireless (HP & Kingston revisions), Cloud Flight.
 - **Razer Wireless mice & keyboards (`VID 0x1532`)** — 90-byte Razer HID feature protocol (battery, charging, DPI, polling rate).
-- **Redragon & CompX/Areson 2.4 GHz mice (`VID 0x25A7` / `0x3554`)** — 17-byte `GetPower` protocol (e.g., Redragon M915, M916, M913, M693, M811 and other CompX CX52850P mice).
+- **Redragon & CompX/Areson/Telink 2.4 GHz / 8K mice & keyboards (`VID 0x25A7` / `0x3554` / `0x373B` / `0x248A`)** — overlapped 17-byte `GetPower` (`0x08`/`0x09`) protocol (e.g., Redragon M998-ULT, M916 Pro, M915, M913, M693, M811, AULA, Attack Shark, VGN/VXE).
+- **Universal USB HID Battery (`UsagePage 0x0085` & `0x0006` Usage `0x20`)** — automatic read-only support for any standards-compliant wireless HID mouse, keyboard, headset, or gamepad.
+- **Custom Learned HID Devices** — one-time detection saved locally via *Settings → Devices → Detect device...*.
 - **Bluetooth LE & Classic devices (Windows PnP Battery)** — any Bluetooth headphones, speakers, mice, keyboards, and gamepads (e.g., Xbox Wireless Controller, Sony, JBL, Soundcore, Redragon BT keyboards/mice) that report battery to Windows.
 
 > **Note:** Devices are discovered automatically. Protocols other than the three tested models above are implemented from public protocol documentation and may vary across firmware revisions — feel free to open an Issue or PR if your model needs an adjustment.
@@ -101,8 +112,10 @@ Lekka aplikacja na pasek zadań Windows 11 / 10 pokazująca dokładny procent ba
 - **Nowoczesne okno w stylu Windows 11 (tryb ciemny)** — kliknięcie ikony pokazuje szacowany czas pracy baterii, tempo zużycia (`%/godz.`), wykres historii baterii oraz parametry myszki (DPI, Hz, napięcie).
 - **Ciemne menu kontekstowe i pełne okno Ustawień** — kliknięcie prawym przyciskiem otwiera minimalistyczne czarno-białe menu z dostępem do okna ustawień (*Ogólne*, *Urządzenia*, *Wygląd* z wyborem 6 stylów i 3 rozmiarów ikon, *Powiadomienia*, *O aplikacji*).
 - **Wybór języka (13 języków + Auto)** — aplikacja automatycznie wykrywa język Windows lub pozwala ręcznie przełączyć interfejs (*Polski, English, Deutsch, Español, Français, Português, Italiano, Türkçe, Українська, Русский, 简体中文, 日本語, 한국어*).
+- **Jednorazowy Skaner HID („Wykryj urządzenie…”):** w *Ustawienia → Urządzenia* możesz bezpiecznie przeskanować nieznane odbiorniki 2.4 GHz / USB w trybie tylko do odczytu, zapisać profil na stałe lub skopiować anonimowy raport `VID:PID`.
+- **Opcjonalne aktualizacje z GitHuba:** w *Ustawienia → Ogólne* wybierz tryb **Ręcznie** (domyślnie bez połączenia z siecią), **Powiadom** lub **Auto** — program sam pobierze nowe wydania z GitHub Releases.
 - **Własna kompilacja w 2 sekundy:** wystarczy uruchomić `build.bat` (nie wymaga instalowania Visual Studio ani żadnych bibliotek).
-- **Pełna prywatność:** aplikacja nie łączy się z internetem i nie wysyła żadnych danych.
+- **Pełna prywatność:** zero telemetrii; internet jest używany wyłącznie wtedy, gdy sam włączysz sprawdzanie aktualizacji na GitHubie.
 
 ---
 
